@@ -26,6 +26,7 @@
 #include "output/OutputMgr.hpp"
 #include "input/InputMgr.hpp"
 #include "UnzipFiles.hpp"
+#include "FseqConverter.hpp"
 
 SdFs sd;
 const int8_t DISABLE_CS_PIN = -1;
@@ -309,6 +310,22 @@ void c_FileMgr::StartSdCard ()
         RequestReboot(Reason, 1, true);
     }
     #endif // def SUPPORT_UNZIP
+
+    #ifdef SUPPORT_FSEQ_CONVERT
+    // Sequences that arrived compressed are rewritten uncompressed once, here, while nothing else is running.
+    if (SdCardInstalled)
+    {
+        FeedWDT();
+        c_FseqConverter * Converter = new c_FseqConverter();
+        Converter->Run();
+        if (Converter->DidWork())
+        {
+            // the list was built before the conversion
+            BuildFseqList(false);
+        }
+        delete Converter;
+    }
+    #endif // def SUPPORT_FSEQ_CONVERT
 
     // DEBUG_END;
 } // StartSdCard

@@ -44,6 +44,11 @@ extern SdFat sd;
 #   define ESP_SDFS SdFile
 #endif // !ARDUINO_ARCH_ESP32
 
+// FSEQ V2 files with compressed frame data are converted on cards that are driven through SdFat
+#if defined (SUPPORT_SD) && !defined (SIMULATE_SD) && !defined (SUPPORT_SD_MMC)
+#   define SUPPORT_FSEQ_CONVERT
+#endif // defined (SUPPORT_SD) && !defined (SIMULATE_SD) && !defined (SUPPORT_SD_MMC)
+
 class c_FileMgr
 {
 public:
