@@ -64,6 +64,7 @@ public:
 
     void    Begin     ();
     void    Poll      ();
+    void    SetFtpSessionOpen (bool value) { FtpSessionOpen = value; }
     void    RequestFseqListRebuild () { FseqListRebuildRequestMs = millis () | 1; }   ///< rebuild from Poll() a second from now, outside the caller's context
     void    ServePendingFseqListRebuild (bool Now);  ///< run a requested rebuild once its delay has passed, or at once when Now
     void    GetConfig (JsonObject& json);
@@ -146,6 +147,7 @@ public:
 }
 
 private:
+    void    PollFileConversion ();
     void    SetSpiIoPins ();
     void    SetSdSpeed ();
     void    ResetSdCard ();
@@ -199,6 +201,9 @@ private:
     uint32_t fsUploadStartTime;
     uint32_t fsUploadLastProgressMS = 0;
     uint32_t FseqListRebuildRequestMs = 0;   ///< millis() of the last rebuild request, 0 when none is pending
+    uint32_t NumFilesToConvert = 0;          ///< compressed sequences the last list build found
+    uint32_t FilesToConvertKB = 0;           ///< the room they take once converted
+    uint32_t ConvertQuietSinceMs = 0;        ///< millis() since when nothing has been uploading or playing, 0 when not counting
     char     FtpUserName[65] = "esps";
     char     FtpPassword[65] = "esps";
     char     WelcomeString[65] = "ESPS V4 FTP";
@@ -206,6 +211,8 @@ private:
     uint64_t SdCardSize = 0;
     uint32_t MaxSdSpeed = MaxSdTransSpeedMHz;
     bool     FoundZipFile = false;
+    bool     ConvertRebootArmed = false;     ///< the card changed since the start, so a reboot to convert or unzip is worth taking
+    bool     FtpSessionOpen = false;
 
 public: struct __attribute__((__packed__, aligned(4))) CSD {
 	public: union {

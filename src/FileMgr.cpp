@@ -27,6 +27,7 @@
 #include "input/InputMgr.hpp"
 #include "UnzipFiles.hpp"
 #include "FseqConverter.hpp"
+#include "service/FPPDiscovery.h"
 
 SdFs sd;
 const int8_t DISABLE_CS_PIN = -1;
@@ -74,6 +75,7 @@ static const uint32_t UploadKeepPlayingMinHeap  = UPLOAD_KEEP_PLAYING_MIN_HEAP;
 FtpServer   ftpSrv;
 
 //-----------------------------------------------------------------------------
+static const uint32_t FileConvertQuietMs = 45000;      ///< how long nothing may be uploading or playing before the reboot that converts waiting files
 static const uint32_t FseqListRebuildDelayMs = 1000;   ///< how long Poll() waits after an FTP change before rebuilding the list
 
 void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalSpace)
@@ -83,6 +85,7 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
     {
         case FTP_CONNECT:
         {
+            FileMgr.SetFtpSessionOpen(true);
             InputMgr.SetOperationalState(false);
             LOG_PORT.println(F("FTP: Connected!"));
             break;
@@ -93,6 +96,7 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
             // A rebuild requested by this session runs now, while the inputs are still paused for the
             // session and the data connection is gone, rather than a second later with the show running.
             FileMgr.ServePendingFseqListRebuild (true);
+            FileMgr.SetFtpSessionOpen(false);
             InputMgr.SetOperationalState(true);
             LOG_PORT.println(F("FTP: Disconnected!"));
             break;
@@ -381,8 +385,57 @@ void c_FileMgr::Poll()
 #endif // def SUPPORT_FTP
 
     ServePendingFseqListRebuild (false);
+    PollFileConversion ();
     // xDEBUG_END;
  } // Poll
+
+//-----------------------------------------------------------------------------
+/* Compressed sequences and zip archives are processed when the card starts, so they need a reboot after they
+   arrive. Nobody should have to remember it: once files are waiting and nothing has been uploading or playing
+   for a while, take the reboot. A sequencer that sends one file after another keeps pushing the moment out.
+*/
+void c_FileMgr::PollFileConversion ()
+{
+    // xDEBUG_START;
+
+    do // once
+    {
+        bool Waiting = (0 != NumFilesToConvert);
+#ifdef SUPPORT_UNZIP
+        Waiting |= FoundZipFile;
+#endif // def SUPPORT_UNZIP
+        if (!Waiting || !ConvertRebootArmed || RebootInProgress ())
+        {
+            ConvertQuietSinceMs = 0;
+            break;
+        }
+
+        uint32_t Now = millis ();
+        if ((INVALID_FILE_HANDLE != fsUploadFileHandle) || FtpSessionOpen || (0 != FseqListRebuildRequestMs) ||
+            FPPDiscovery.PlayingAfile () || (0 == ConvertQuietSinceMs))
+        {
+            // busy, or the first look since the files arrived: the quiet time starts now
+            ConvertQuietSinceMs = Now | 1;
+            break;
+        }
+
+        // the stored time has its low bit set (0 means not counting), so the same goes for the time compared with it
+        if (((Now | 1) - ConvertQuietSinceMs) < FileConvertQuietMs)
+        {
+            break;
+        }
+
+        ConvertRebootArmed = false;
+        String Reason = String (F ("Restarting to convert ")) + String (NumFilesToConvert) + F (" compressed sequence file(s)");
+#ifdef SUPPORT_UNZIP
+        if (FoundZipFile) { Reason = F ("Restarting to unpack the uploaded archive"); }
+#endif // def SUPPORT_UNZIP
+        logcon (Reason);
+        RequestReboot (Reason, 1);
+    } while (false);
+
+    // xDEBUG_END;
+} // PollFileConversion
 
 //-----------------------------------------------------------------------------
 void c_FileMgr::ServePendingFseqListRebuild (bool Now)
@@ -506,6 +559,21 @@ void c_FileMgr::GetStatus (JsonObject& json)
     json[F ("size")] = LittleFS.totalBytes ();
     json[F ("used")] = LittleFS.usedBytes ();
 #endif // def ARDUINO_ARCH_ESP32
+
+    if (0 != NumFilesToConvert)
+    {
+        // sequences that wait for the reboot that converts them, and the seconds until it is taken (-1: not counting down)
+        JsonObject jsonConvert = json[F ("fseqconvert")].to<JsonObject> ();
+        int32_t    Seconds     = -1;
+        if (ConvertRebootArmed && (0 != ConvertQuietSinceMs))
+        {
+            uint32_t Waited = (millis () | 1) - ConvertQuietSinceMs;
+            Seconds = (Waited < FileConvertQuietMs) ? int32_t ((FileConvertQuietMs - Waited) / 1000) : 0;
+        }
+        JsonWrite (jsonConvert, F ("count"),   NumFilesToConvert);
+        JsonWrite (jsonConvert, F ("kb"),      FilesToConvertKB);
+        JsonWrite (jsonConvert, F ("seconds"), Seconds);
+    }
 
     // DEBUG_END;
 
@@ -2102,6 +2170,8 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
     // DEBUG_START;
 
     char entryName [256];
+    NumFilesToConvert = 0;
+    FilesToConvertKB  = 0;
     do // once
     {
         if(!SdCardIsInstalled())
@@ -2224,6 +2294,9 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
         LittleFS.rename(TempFileName.c_str(), FinalFileName.c_str());
 
         logcon (String(F("FSEQ file list: ")) + String(numFiles) + F(" files in ") + String(millis() - StartTime) + F(" ms"));
+        // A list built after the start means the card changed: files that wait for a conversion are new.
+        // What the start itself left unconverted would only fail again.
+        ConvertRebootArmed |= !IsBooting;
     } while(false);
 
     // String Temp;
@@ -2257,6 +2330,14 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
 	    }
 
 	    FoundZipFile |= IsCompressed(EntryName);
+#ifdef SUPPORT_FSEQ_CONVERT
+        uint32_t ConvertedKB = 0;
+        if (c_FseqConverter::NeedsConversion (EntryName, CurrentEntry, &ConvertedKB))
+        {
+            ++NumFilesToConvert;
+            FilesToConvertKB += ConvertedKB;
+        }
+#endif // def SUPPORT_FSEQ_CONVERT
         usedBytes += CurrentEntry.size ();
 
 	    if(DisplayFileNames)
