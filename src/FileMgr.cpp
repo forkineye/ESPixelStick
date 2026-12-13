@@ -129,6 +129,10 @@ void ftp_transferCallback(FtpTransferOperation ftpOperation, const char* name, u
         case FTP_UPLOAD_START:
         {
             LOG_PORT.println(String(F("FTP: Start Uploading '")) + name + "'");
+#ifdef SUPPORT_FSEQ_CONVERT
+            // a new file under this name: what the converter has on record about the old one is void
+            c_FseqConverter::ForgetFile(String(name));
+#endif // def SUPPORT_FSEQ_CONVERT
             // size_t free = heap_caps_get_largest_free_block(0x1800);
             // LOG_PORT.printf("heap: 0x%x\n", free);
             break;
@@ -1372,6 +1376,9 @@ void c_FileMgr::DeleteSdFile (const String & FileName)
     // nothing deleted (the file was not there) means nothing to rebuild
     if (Removed)
     {
+#ifdef SUPPORT_FSEQ_CONVERT
+        c_FseqConverter::ForgetFile(FileName);
+#endif // def SUPPORT_FSEQ_CONVERT
         BuildFseqList(false);
     }
 #endif // def SIMULATE_SD
@@ -2159,6 +2166,13 @@ void c_FileMgr::RenameSdFile(const String & OldName, const String & NewName)
     {
         logcon(String(CN_stars) + F("Could not rename '") + OldName + F("' to '") + NewName + F("'") + CN_stars);
     }
+#ifdef SUPPORT_FSEQ_CONVERT
+    else
+    {
+        // a new file under this name (an upload that is complete)
+        c_FseqConverter::ForgetFile(NewName);
+    }
+#endif // def SUPPORT_FSEQ_CONVERT
     UnLockSd();
 #endif // ndef SIMULATE_SD
     // DEBUG_END;
