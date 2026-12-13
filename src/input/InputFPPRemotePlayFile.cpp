@@ -360,7 +360,9 @@ bool c_InputFPPRemotePlayFile::ParseFseqFile ()
             break;
         }
         // DEBUG_V ("");
-        size_t ActualDataSize = FileMgr.GetSdFileSize (FileControl[CurrentFile].FileHandleForFileBeingPlayed) - sizeof(fsqParsedHeader);
+        // the channel data starts at the offset the header gives, which is where the variable headers end
+        size_t FileSize = FileMgr.GetSdFileSize (FileControl[CurrentFile].FileHandleForFileBeingPlayed);
+        size_t ActualDataSize = (FileSize > fsqParsedHeader.dataOffset) ? (FileSize - fsqParsedHeader.dataOffset) : 0;
         size_t NeededDataSize = fsqParsedHeader.TotalNumberOfFramesInSequence * fsqParsedHeader.channelCount;
         // DEBUG_V("NeededDataSize: " + String(NeededDataSize));
         // DEBUG_V("ActualDataSize: " + String(ActualDataSize));
