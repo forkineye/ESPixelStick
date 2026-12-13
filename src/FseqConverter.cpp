@@ -24,15 +24,28 @@
 *
 *   For one file "show.fseq":
 *     - the output is written to "show.fseq.unpack", allocated up front at its
-*       final size (the size is in the header), so a card without the room is
-*       found before a byte is written;
+*       final size (the size is in the header) and in one piece, so a card
+*       without the room is found before a byte is written;
 *     - a complete output is renamed to "show.fseq.unpacked", and only then
 *       replaces "show.fseq";
-*     - after a reset, an ".unpack" file is an interrupted conversion and is
-*       removed (the compressed file is still there and is converted again), and
-*       an ".unpacked" file is complete and gets its final name.
-*   A file that cannot be converted is left as it is and noted in a small record
-*   on the flash file system, so it is not tried again at every start.
+*     - after a reset, an ".fseq.unpack" file is an interrupted conversion and
+*       is removed (the compressed file is still there and is converted again),
+*       and an ".fseq.unpacked" file is complete and gets its final name.
+*
+*   Two small files on the flash file system keep this from repeating forever:
+*     - a record of the files that could not be converted, one line each. A
+*       damaged file is not tried again. A card error is tried again a few
+*       times. A card without room, or too little memory, is tried again at
+*       every start, since both fail before anything is written. The record
+*       starts over with new firmware, and a file loses its line when it is
+*       deleted or uploaded again.
+*     - a marker that names the file being converted. A marker found at start
+*       means the device was reset during that conversion. After a few such
+*       resets in a row the file goes on the record instead of being tried
+*       again, so one file cannot keep the device from starting.
+*
+*   The root directory is walked once per start. Every entry gets one look, so
+*   a file that cannot be removed or renamed is reported and left behind.
 */
 
 #include "FseqConverter.hpp"
@@ -45,42 +58,256 @@
 extern SdFs sd;
 #endif // def ARDUINO_ARCH_ESP8266
 
-static const char TempSuffix[] = ".unpack";
-static const char DoneSuffix[] = ".unpacked";
-static const char FailureRecord[] = "/fseqconvert.txt";
+static const char TempSuffix[]         = ".unpack";
+static const char DoneSuffix[]         = ".unpacked";
+static const char FailureRecord[]      = "/fseqconvert.txt";
+static const char FailureRecordTemp[]  = "/fseqconvert.tmp";
+static const char ProgressMarker[]     = "/fseqconvert.run";
+static const char BuildLinePrefix[]    = "build\t";
+static const uint32_t RecordTidyBytes     = 2048; ///< above this size the lines about files that are gone are dropped
+static const uint32_t MaxCardErrorTries   = 3;    ///< starts at which a file is tried again after a card error
+static const uint32_t MaxInterruptedTries = 3;    ///< resets during the conversion of one file before it is given up
+static const uint32_t MaxNameLength       = 255;  ///< of a file on the card
 
 // History kept in RAM, read back cache and read behind of the decoder. The ESP8266 has about 18 KB free when the
-// card starts, of which the zstd tables take 11.5 KB.
+// card starts, of which the zstd decoder takes about 12.5 KB with its smallest history.
 #ifdef ARDUINO_ARCH_ESP32
 static const FseqDecoderConfig_t DecoderConfig = {65536, 1, 4, 1, 8};
 #else
 static const FseqDecoderConfig_t DecoderConfig = {2048, 1, 1, 1, 1};
 #endif // def ARDUINO_ARCH_ESP32
 
-//-----------------------------------------------------------------------------
-// A damaged file, or a compression this firmware does not know, stays that way. The rest may pass.
-static bool IsLastingFailure (int Code)
+// One line of the record, and the only line of the marker: size, modify stamp, code, count and name, separated by
+// tabs. A file under the same name with another size or date is another file.
+struct RecordLine_t
 {
-    return (Code > 0) || (FSEQ_DECODER_NOT_FSEQ == Code);
-} // IsLastingFailure
+    uint32_t Size  = 0;
+    uint32_t Stamp = 0;
+    int      Code  = FSEQ_DECODER_OK;
+    uint32_t Count = 0;
+    String   Name;
+};
+
+// -1: not looked at yet, 0: nothing on record, 1: there are lines. Saves reading the flash for every file in a list.
+static int8_t RecordState = -1;
 
 //-----------------------------------------------------------------------------
-static uint32_t HashName (const String & Name)
+static bool ParseRecordLine (const String & Line, RecordLine_t & Parsed)
 {
-    // FNV-1a
-    uint32_t Response = 2166136261u;
-    for (uint32_t index = 0; index < Name.length (); index++)
+    bool Response = false;
+    int  Tab1     = Line.indexOf ('\t');
+    int  Tab2     = (Tab1 > 0) ? Line.indexOf ('\t', Tab1 + 1) : -1;
+    int  Tab3     = (Tab2 > 0) ? Line.indexOf ('\t', Tab2 + 1) : -1;
+    int  Tab4     = (Tab3 > 0) ? Line.indexOf ('\t', Tab3 + 1) : -1;
+
+    if (Tab4 > 0)
     {
-        Response = (Response ^ uint8_t (Name[index])) * 16777619u;
+        const char * Text = Line.c_str ();
+        Parsed.Size  = uint32_t (strtoul (Text, nullptr, 10));
+        Parsed.Stamp = uint32_t (strtoul (Text + Tab1 + 1, nullptr, 10));
+        Parsed.Code  = int (strtol (Text + Tab2 + 1, nullptr, 10));
+        Parsed.Count = uint32_t (strtoul (Text + Tab3 + 1, nullptr, 10));
+        Parsed.Name  = Line.substring (Tab4 + 1);
+        Response     = true;
     }
+
     return Response;
-} // HashName
+} // ParseRecordLine
+
+//-----------------------------------------------------------------------------
+static String FormatRecordLine (const String & FileName, uint32_t Size, uint32_t Stamp, int Code, uint32_t Count)
+{
+    return String (Size) + '\t' + String (Stamp) + '\t' + String (Code) + '\t' + String (Count) + '\t' + FileName + '\n';
+} // FormatRecordLine
+
+//-----------------------------------------------------------------------------
+// Modify date and time of a file, the way the card stores them
+static uint32_t GetFileStamp (FsFile & File)
+{
+    uint32_t Response = 0;
+    uint16_t Date     = 0;
+    uint16_t Time     = 0;
+
+    if (File.getModifyDateTime (&Date, &Time))
+    {
+        Response = (uint32_t (Date) << 16) | Time;
+    }
+
+    return Response;
+} // GetFileStamp
+
+//-----------------------------------------------------------------------------
+static bool RecordHasLines ()
+{
+    if (RecordState < 0)
+    {
+        RecordState = 0;
+        if (LittleFS.exists (FailureRecord))
+        {
+            fs::File Record = LittleFS.open (FailureRecord, "r");
+            if (Record)
+            {
+                RecordState = (Record.size () > 0) ? 1 : 0;
+                Record.close ();
+            }
+        }
+    }
+
+    return RecordState > 0;
+} // RecordHasLines
+
+//-----------------------------------------------------------------------------
+// The newest line of a file (the marker or the record) about this file
+static bool FindRecordLine (const char * RecordName, const String & FileName, uint32_t Size, uint32_t Stamp, RecordLine_t & Found)
+{
+    bool Response = false;
+
+    if (LittleFS.exists (RecordName))
+    {
+        fs::File Record = LittleFS.open (RecordName, "r");
+        if (Record)
+        {
+            // a line that lost its end must not wait for more
+            Record.setTimeout (0);
+            RecordLine_t Parsed;
+            while (Record.available ())
+            {
+                String Line = Record.readStringUntil ('\n');
+                if (ParseRecordLine (Line, Parsed) && (Parsed.Size == Size) && (Parsed.Stamp == Stamp) && Parsed.Name.equals (FileName))
+                {
+                    Found    = Parsed;
+                    Response = true;
+                }
+            }
+            Record.close ();
+        }
+    }
+
+    return Response;
+} // FindRecordLine
+
+//-----------------------------------------------------------------------------
+static bool FindFailure (const String & FileName, uint32_t Size, uint32_t Stamp, RecordLine_t & Found)
+{
+    return RecordHasLines () && FindRecordLine (FailureRecord, FileName, Size, Stamp, Found);
+} // FindFailure
+
+//-----------------------------------------------------------------------------
+// A damaged file stays damaged. A card without room or too little memory costs nothing to find out again. A card
+// error may pass, and may also cost a whole conversion every time, so it gets a few starts.
+static bool WillTryAgain (int Code, uint32_t Count)
+{
+    bool Response = false;
+
+    if ((FSEQ_DECODER_NO_ROOM == Code) || (FSEQ_DECODER_NO_MEMORY == Code))
+    {
+        Response = true;
+    }
+    else if (FSEQ_DECODER_IO_ERROR == Code)
+    {
+        Response = (Count < MaxCardErrorTries);
+    }
+
+    return Response;
+} // WillTryAgain
+
+//-----------------------------------------------------------------------------
+static void AddFailure (const String & FileName, uint32_t Size, uint32_t Stamp, int Code)
+{
+    RecordLine_t Known;
+    uint32_t     Count     = 1;
+    bool         WriteLine = true;
+
+    if (FindFailure (FileName, Size, Stamp, Known) && (Known.Code == Code))
+    {
+        // a file that fails the same way again is on record already: only card errors are counted
+        if (FSEQ_DECODER_IO_ERROR == Code)
+        {
+            Count = Known.Count + 1;
+        }
+        else
+        {
+            WriteLine = false;
+        }
+    }
+
+    if (WriteLine)
+    {
+        bool     IsNew  = !LittleFS.exists (FailureRecord);
+        fs::File Record = LittleFS.open (FailureRecord, "a");
+        if (Record)
+        {
+            if (IsNew || (0 == Record.size ()))
+            {
+                // the firmware the record belongs to
+                Record.print (String (BuildLinePrefix) + String (ConstConfig.BuildDate) + '\n');
+            }
+            Record.print (FormatRecordLine (FileName, Size, Stamp, Code, Count));
+            Record.close ();
+            RecordState = 1;
+        }
+    }
+} // AddFailure
+
+//-----------------------------------------------------------------------------
+/* Write the record again without some of its lines: those about one file (pForgetName), or those about files that
+   are not on the card any more as the record knows them (nullptr; the card must be free to use).
+*/
+static void RewriteRecord (const String * pForgetName)
+{
+    fs::File Record = LittleFS.open (FailureRecord, "r");
+    fs::File Copy   = LittleFS.open (FailureRecordTemp, "w");
+
+    if (Record && Copy)
+    {
+        Record.setTimeout (0);
+        RecordLine_t Parsed;
+        while (Record.available ())
+        {
+            String Line = Record.readStringUntil ('\n');
+            bool   Keep = Line.startsWith (BuildLinePrefix);
+            if (ParseRecordLine (Line, Parsed))
+            {
+                if (nullptr != pForgetName)
+                {
+                    Keep = !Parsed.Name.equals (*pForgetName);
+                }
+                else
+                {
+                    FsFile OnCard;
+                    Keep = OnCard.open (Parsed.Name.c_str (), O_RDONLY) && (OnCard.fileSize () == Parsed.Size) && (GetFileStamp (OnCard) == Parsed.Stamp);
+                    OnCard.close ();
+                }
+            }
+            if (Keep)
+            {
+                Copy.print (Line + '\n');
+            }
+            FeedWDT ();
+        }
+        Record.close ();
+        Copy.close ();
+        LittleFS.remove (FailureRecord);
+        LittleFS.rename (FailureRecordTemp, FailureRecord);
+    }
+    else
+    {
+        if (Record)
+        {
+            Record.close ();
+        }
+        if (Copy)
+        {
+            Copy.close ();
+        }
+    }
+    RecordState = -1;
+} // RewriteRecord
 
 //-----------------------------------------------------------------------------
 c_FseqConverter::c_FseqConverter ()
 {
     // DEBUG_START;
-    memset (FailedThisRun, 0x00, sizeof (FailedThisRun));
     // DEBUG_END;
 } // c_FseqConverter
 
@@ -92,6 +319,83 @@ c_FseqConverter::~c_FseqConverter ()
 } // ~c_FseqConverter
 
 //-----------------------------------------------------------------------------
+void c_FseqConverter::ForgetFile (const String & FileName)
+{
+    // DEBUG_START;
+
+    if (RecordHasLines ())
+    {
+        String Name = FileName;
+        while (Name.startsWith ("/"))
+        {
+            Name.remove (0, 1);
+        }
+
+        // is there a line to drop? The record is written only then.
+        bool     Listed = false;
+        fs::File Record = LittleFS.open (FailureRecord, "r");
+        if (Record)
+        {
+            Record.setTimeout (0);
+            RecordLine_t Parsed;
+            while (!Listed && Record.available ())
+            {
+                String Line = Record.readStringUntil ('\n');
+                Listed = ParseRecordLine (Line, Parsed) && Parsed.Name.equals (Name);
+            }
+            Record.close ();
+        }
+
+        if (Listed)
+        {
+            RewriteRecord (&Name);
+        }
+    }
+
+    // DEBUG_END;
+} // ForgetFile
+
+//-----------------------------------------------------------------------------
+/* The record belongs to the firmware that wrote it: new firmware may convert what the old one could not, so it
+   starts with an empty record. A record that has grown loses the lines about files that are gone.
+*/
+void c_FseqConverter::PrepareRecord ()
+{
+    // DEBUG_START;
+
+    if (LittleFS.exists (FailureRecord))
+    {
+        bool     SameBuild  = false;
+        uint32_t RecordSize = 0;
+        fs::File Record     = LittleFS.open (FailureRecord, "r");
+        if (Record)
+        {
+            Record.setTimeout (0);
+            RecordSize = uint32_t (Record.size ());
+            String FirstLine = Record.readStringUntil ('\n');
+            SameBuild = FirstLine.equals (String (BuildLinePrefix) + String (ConstConfig.BuildDate));
+            Record.close ();
+        }
+
+        if (!SameBuild)
+        {
+            // (an empty record is from no firmware at all)
+            logcon (F ("New firmware: sequences that could not be converted before are tried again."));
+            LittleFS.remove (FailureRecord);
+            LittleFS.remove (ProgressMarker);
+        }
+        else if (RecordSize > RecordTidyBytes)
+        {
+            ESP_SD.chdir ();
+            RewriteRecord (nullptr);
+        }
+        RecordState = -1;
+    }
+
+    // DEBUG_END;
+} // PrepareRecord
+
+//-----------------------------------------------------------------------------
 uint32_t c_FseqConverter::Run ()
 {
     // DEBUG_START;
@@ -101,21 +405,22 @@ uint32_t c_FseqConverter::Run ()
     Work_t   Work;
 
     // Nothing else uses the card yet: this runs from the card start, before the outputs, the inputs and the network.
+    PrepareRecord ();
+    DirPosition = 0;
     while (Work_t::None != (Work = FindWork (FileName)))
     {
         FeedWDT ();
         ++NumWorkItems;
         if (Work_t::RemoveLeftover == Work)
         {
-            logcon (String (F ("Removing the interrupted conversion '")) + FileName + "'");
-            FileMgr.DeleteSdFile (FileName);
+            RemoveLeftover (FileName);
         }
         else if (Work_t::FinishRename == Work)
         {
-            String FinalName = FileName.substring (0, FileName.length () - strlen (DoneSuffix));
-            logcon (String (F ("Finishing the conversion of '")) + FinalName + "'");
-            FileMgr.RenameSdFile (FileName, FinalName);
-            ++Response;
+            if (FinishRename (FileName))
+            {
+                ++Response;
+            }
         }
         else if (ConvertFile (FileName))
         {
@@ -128,15 +433,16 @@ uint32_t c_FseqConverter::Run ()
 } // Run
 
 //-----------------------------------------------------------------------------
-/* Find the next thing to do in the root of the card. The directory is walked from the start every time, since the
-   work changes it.
+/* Find the next thing to do in the root of the card. The walk goes on where the last call stopped, with the
+   directory closed in between since the work changes it. Every entry is looked at once per run: whatever goes wrong
+   with a file, the run moves on and ends.
 */
 c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
 {
     // DEBUG_START;
 
     Work_t Response = Work_t::None;
-    char   EntryName[256];
+    char   EntryName[MaxNameLength + 1];
     FsFile Root;
     FsFile Entry;
 
@@ -149,9 +455,16 @@ c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
             break;
         }
 
+        if ((0 != DirPosition) && !Root.seekSet (DirPosition))
+        {
+            Root.close ();
+            break;
+        }
+
         while ((Work_t::None == Response) && Entry.openNext (&Root, O_READ))
         {
             FeedWDT ();
+            DirPosition = uint32_t (Root.curPosition ());
             if (!Entry.isDirectory () && !Entry.isHidden ())
             {
                 memset (EntryName, 0x00, sizeof (EntryName));
@@ -160,33 +473,25 @@ c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
                 String LowerName = FileName;
                 LowerName.toLowerCase ();
 
-                if (LowerName.endsWith (TempSuffix))
+                // only the working files of a sequence: another file with such an ending is not ours to touch
+                if (LowerName.endsWith (String (CN_Dotfseq) + TempSuffix))
                 {
                     Response = Work_t::RemoveLeftover;
                 }
-                else if (LowerName.endsWith (DoneSuffix))
+                else if (LowerName.endsWith (String (CN_Dotfseq) + DoneSuffix))
                 {
                     Response = Work_t::FinishRename;
                 }
                 else
                 {
-                    int         FailureCode = FSEQ_DECODER_OK;
-                    FileState_t State       = GetFileState (FileName, Entry, nullptr, &FailureCode);
-                    // no room, no memory and card errors may not last: such a file is tried again at every start
-                    bool        TryAgain    = (FileState_t::CannotConvert == State) && !IsLastingFailure (FailureCode);
-                    if ((FileState_t::WaitsForConversion == State) || TryAgain)
+                    bool        WillRetry = false;
+                    FileState_t State     = GetFileState (FileName, Entry, nullptr, nullptr, &WillRetry);
+                    if ((FileState_t::WaitsForConversion == State) || WillRetry)
                     {
-                        bool     Failed = false;
-                        uint32_t Hash   = HashName (FileName);
-                        for (uint8_t index = 0; index < NumFailedThisRun; index++)
-                        {
-                            Failed |= (FailedThisRun[index] == Hash);
-                        }
-                        // a run stops converting once its list of failures is full: every file is tried at most once per run
-                        if (!Failed && (NumFailedThisRun < FSEQ_CONVERT_MAX_FAILURES))
-                        {
-                            Response = Work_t::Convert;
-                        }
+                        // the size fits: a larger file is not offered for conversion
+                        InputBytes = uint32_t (Entry.fileSize ());
+                        InputStamp = GetFileStamp (Entry);
+                        Response   = Work_t::Convert;
                     }
                 }
             }
@@ -200,21 +505,140 @@ c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
 } // FindWork
 
 //-----------------------------------------------------------------------------
+void c_FseqConverter::RemoveLeftover (const String & FileName)
+{
+    // DEBUG_START;
+
+    logcon (String (F ("Removing the interrupted conversion '")) + FileName + "'");
+    if (!ESP_SD.remove (FileName.c_str ()))
+    {
+        logcon (String (CN_stars) + F ("Could not remove '") + FileName + "'" + CN_stars);
+    }
+
+    // DEBUG_END;
+} // RemoveLeftover
+
+//-----------------------------------------------------------------------------
+bool c_FseqConverter::FinishRename (const String & DoneName)
+{
+    // DEBUG_START;
+
+    String FinalName = DoneName.substring (0, DoneName.length () - strlen (DoneSuffix));
+    logcon (String (F ("Finishing the conversion of '")) + FinalName + "'");
+    InputBytes = 0;
+    InputStamp = 0;
+    int  Result   = ReplaceWithConverted (DoneName, FinalName);
+    bool Response = (FSEQ_DECODER_OK == Result);
+    if (!Response)
+    {
+        ReportFailure (FinalName, Result);
+    }
+
+    // DEBUG_END;
+    return Response;
+} // FinishRename
+
+//-----------------------------------------------------------------------------
+/* Give a complete output its final name. Returns FSEQ_DECODER_OK when the final name holds an uncompressed
+   sequence afterward, else the reason. InputBytes and InputStamp describe the file under the final name.
+*/
+int c_FseqConverter::ReplaceWithConverted (const String & DoneName, const String & FinalName)
+{
+    // DEBUG_START;
+
+    int    Response      = FSEQ_DECODER_IO_ERROR;
+    bool   TargetRemains = false;
+    FsFile Target;
+    FsFile Done;
+
+    do // once
+    {
+        ESP_SD.chdir ();
+        if (Target.open (FinalName.c_str (), O_RDONLY))
+        {
+            TargetRemains = true;
+            InputBytes    = uint32_t (Target.fileSize ());
+            InputStamp    = GetFileStamp (Target);
+            FileState_t TargetState = GetFileState (FinalName, Target, nullptr, nullptr);
+            bool        ReadOnly    = Target.isReadOnly ();
+            bool        SameData    = Done.open (DoneName.c_str (), O_RDONLY) && (0 != Done.fileSize ()) && (Done.firstSector () == Target.firstSector ());
+            Done.close ();
+            Target.close ();
+
+            if (SameData)
+            {
+                // A reset inside a rename leaves two names for one file. Removing either would free the data of the
+                // other, so both stay; the final name is the one that plays.
+                logcon (String (CN_stars) + "'" + DoneName + F ("' and '") + FinalName + F ("' are the same file. Remove the first on a computer.") + CN_stars);
+                TargetRemains = false;
+                Response      = FSEQ_DECODER_OK;
+                break;
+            }
+
+            if ((FileState_t::Ready == TargetState) || (FileState_t::Short == TargetState))
+            {
+                // an uncompressed sequence took the name in the meantime: it is the newer one
+                logcon (String (F ("Keeping '")) + FinalName + F ("' and removing the older conversion."));
+                Response = FSEQ_DECODER_OK;
+                if (!ESP_SD.remove (DoneName.c_str ()))
+                {
+                    logcon (String (CN_stars) + F ("Could not remove '") + DoneName + "'" + CN_stars);
+                }
+                TargetRemains = false;
+                break;
+            }
+
+            if (ReadOnly)
+            {
+                Response = FSEQ_CONVERT_READ_ONLY;
+                break;
+            }
+
+            if (!ESP_SD.remove (FinalName.c_str ()))
+            {
+                break;
+            }
+            TargetRemains = false;
+        }
+
+        // with the compressed file gone, a failure here leaves the complete output for the next start to rename
+        if (!ESP_SD.rename (DoneName.c_str (), FinalName.c_str ()))
+        {
+            break;
+        }
+
+        Response = FSEQ_DECODER_OK;
+    } while (false);
+
+    if (TargetRemains)
+    {
+        // the compressed file stays, so the output has no use
+        ESP_SD.remove (DoneName.c_str ());
+    }
+
+    // DEBUG_END;
+    return Response;
+} // ReplaceWithConverted
+
+//-----------------------------------------------------------------------------
 bool c_FseqConverter::NeedsConversion (const String & FileName, FsFile & File, uint32_t * pOutputKB)
 {
-    return FileState_t::WaitsForConversion == GetFileState (FileName, File, pOutputKB, nullptr);
+    bool        WillRetry = false;
+    FileState_t State     = GetFileState (FileName, File, pOutputKB, nullptr, &WillRetry);
+    return (FileState_t::WaitsForConversion == State) || WillRetry;
 } // NeedsConversion
 
 //-----------------------------------------------------------------------------
 // The first 32 bytes say it all: "PSEQ", the version, the compression type in the low half of byte 20, and the
 // figures the size of the frame data follows from.
-c_FseqConverter::FileState_t c_FseqConverter::GetFileState (const String & FileName, FsFile & File, uint32_t * pOutputKB, int * pFailureCode)
+c_FseqConverter::FileState_t c_FseqConverter::GetFileState (const String & FileName, FsFile & File, uint32_t * pOutputKB, int * pFailureCode, bool * pWillRetry)
 {
     // DEBUG_START;
 
     FileState_t Response = FileState_t::NotASequence;
     uint8_t     Header[32];
     int         FailureCode = FSEQ_DECODER_OK;
+    bool        WillRetry   = false;
 
     do // once
     {
@@ -241,6 +665,7 @@ c_FseqConverter::FileState_t c_FseqConverter::GetFileState (const String & FileN
         uint64_t Channels        = uint32_t (Header[10]) | (uint32_t (Header[11]) << 8) | (uint32_t (Header[12]) << 16) | (uint32_t (Header[13]) << 24);
         uint64_t Frames          = uint32_t (Header[14]) | (uint32_t (Header[15]) << 8) | (uint32_t (Header[16]) << 16) | (uint32_t (Header[17]) << 24);
         uint8_t  CompressionType = Header[20] & 0x0F;
+        uint64_t IndexBytes      = 8 * ((uint64_t (Header[20] & 0xF0) << 4) | Header[21]);
 
         if (0 == CompressionType)
         {
@@ -253,23 +678,58 @@ c_FseqConverter::FileState_t c_FseqConverter::GetFileState (const String & FileN
 
         if (nullptr != pOutputKB)
         {
-            *pOutputKB = uint32_t ((Channels * Frames) / 1024);
+            uint64_t OutputKB = (Channels * Frames) / 1024;
+            *pOutputKB = (OutputKB > UINT32_MAX) ? UINT32_MAX : uint32_t (OutputKB);
         }
 
+        Response = FileState_t::CannotConvert;
         if (CompressionType > 2)
         {
             // a compression this firmware does not know
-            Response    = FileState_t::CannotConvert;
             FailureCode = FSEQ_DECODER_NOT_FSEQ;
             break;
         }
 
-        Response = HasFailedBefore (FileName, uint32_t (File.fileSize ()), &FailureCode) ? FileState_t::CannotConvert : FileState_t::WaitsForConversion;
+        // The decoder counts in 32 bits. The output is the input header without its block index, then the frames.
+        uint64_t ConvertedBytes = (Channels * Frames) + DataOffset - ((IndexBytes < DataOffset) ? IndexBytes : DataOffset);
+        if ((File.fileSize () > UINT32_MAX) || (ConvertedBytes > UINT32_MAX))
+        {
+            FailureCode = FSEQ_DECODER_TOO_LARGE;
+            break;
+        }
+
+        // the working files carry the name plus an ending
+        if (FileName.length () + strlen (DoneSuffix) > MaxNameLength)
+        {
+            FailureCode = FSEQ_CONVERT_BAD_NAME;
+            break;
+        }
+
+        // the converted file has to take the place of this one
+        if (File.isReadOnly ())
+        {
+            FailureCode = FSEQ_CONVERT_READ_ONLY;
+            break;
+        }
+
+        RecordLine_t Failure;
+        if (FindFailure (FileName, uint32_t (File.fileSize ()), GetFileStamp (File), Failure))
+        {
+            FailureCode = Failure.Code;
+            WillRetry   = WillTryAgain (Failure.Code, Failure.Count);
+            break;
+        }
+
+        Response = FileState_t::WaitsForConversion;
     } while (false);
 
     if (nullptr != pFailureCode)
     {
         *pFailureCode = FailureCode;
+    }
+    if (nullptr != pWillRetry)
+    {
+        *pWillRetry = WillRetry;
     }
 
     // DEBUG_END;
@@ -291,17 +751,25 @@ const char * c_FseqConverter::GetFileStateName (FileState_t State, int FailureCo
     }
     else if (FileState_t::CannotConvert == State)
     {
-        if (FSEQ_DECODER_NO_ROOM == FailureCode)        { Response = "noroom"; }
-        else if (FSEQ_DECODER_NO_MEMORY == FailureCode) { Response = "memory"; }
-        else if (FSEQ_DECODER_IO_ERROR == FailureCode)  { Response = "carderror"; }
-        else if (FSEQ_DECODER_NOT_FSEQ == FailureCode)  { Response = "unsupported"; }
-        else                                            { Response = "damaged"; }
+        switch (FailureCode)
+        {
+            case FSEQ_DECODER_NO_ROOM:     { Response = "noroom";      break; }
+            case FSEQ_DECODER_NO_MEMORY:   { Response = "memory";      break; }
+            case FSEQ_DECODER_IO_ERROR:    { Response = "carderror";   break; }
+            case FSEQ_DECODER_NOT_FSEQ:    { Response = "unsupported"; break; }
+            case FSEQ_DECODER_TOO_LARGE:   { Response = "toolarge";    break; }
+            case FSEQ_CONVERT_READ_ONLY:   { Response = "readonly";    break; }
+            case FSEQ_CONVERT_BAD_NAME:    { Response = "name";        break; }
+            case FSEQ_CONVERT_INTERRUPTED: { Response = "interrupted"; break; }
+            default:                       { Response = "damaged";     break; }
+        }
     }
 
     return Response;
 } // GetFileStateName
 
 //-----------------------------------------------------------------------------
+// FindWork has set InputBytes and InputStamp from the directory entry.
 bool c_FseqConverter::ConvertFile (const String & FileName)
 {
     // DEBUG_START;
@@ -311,19 +779,35 @@ bool c_FseqConverter::ConvertFile (const String & FileName)
     FseqDecoderStats_t Stats;
     uint32_t           StartTime = millis ();
 
+    OutputName        = FileName + TempSuffix;
+    OutputBytes       = 0;
+    NextProgressBytes = 0;
+    ProgressPercent   = 0;
+
     do // once
     {
+        // Leave word of what is going on. Word that is still there at a start means a reset got in the way.
+        RecordLine_t Marker;
+        uint32_t     Attempts = FindRecordLine (ProgressMarker, FileName, InputBytes, InputStamp, Marker) ? Marker.Count : 0;
+        if (Attempts >= MaxInterruptedTries)
+        {
+            Result = FSEQ_CONVERT_INTERRUPTED;
+            break;
+        }
+        fs::File MarkerFile = LittleFS.open (ProgressMarker, "w");
+        if (MarkerFile)
+        {
+            MarkerFile.print (FormatRecordLine (FileName, InputBytes, InputStamp, FSEQ_DECODER_OK, Attempts + 1));
+            MarkerFile.close ();
+        }
+
         ESP_SD.chdir ();
         if (!InputFile.open (FileName.c_str (), O_RDONLY))
         {
-            logcon (String (F ("ERROR: Could not open '")) + FileName + "'");
+            // the card lists the file under a name it cannot open (characters outside its character set)
+            Result = FSEQ_CONVERT_BAD_NAME;
             break;
         }
-        InputBytes        = uint32_t (InputFile.fileSize ());
-        OutputName        = FileName + TempSuffix;
-        OutputBytes       = 0;
-        NextProgressBytes = 0;
-        ProgressPercent   = 0;
         logcon (String (F ("Converting the compressed sequence '")) + FileName + F ("' (") + String (InputBytes / 1024) + F (" KB)"));
 
         // With too little memory for the full history, a smaller one still works, only slower.
@@ -334,7 +818,10 @@ bool c_FseqConverter::ConvertFile (const String & FileName)
             Config.ringBytes /= 2;
             Config.histSlots  = 1;
             Config.inSectors  = 1;
-            if (OutputFile.isOpen ()) { OutputFile.close (); }
+            if (OutputFile.isOpen ())
+            {
+                OutputFile.close ();
+            }
             Result = FseqDecoderRun (*this, Config, Stats);
         }
 
@@ -342,7 +829,10 @@ bool c_FseqConverter::ConvertFile (const String & FileName)
         {
             CopyFileTimes ();
         }
-        if (OutputFile.isOpen ()) { OutputFile.close (); }
+        if (OutputFile.isOpen ())
+        {
+            OutputFile.close ();
+        }
         InputFile.close ();
 
         if (FSEQ_DECODER_OK != Result)
@@ -358,113 +848,103 @@ bool c_FseqConverter::ConvertFile (const String & FileName)
             Result = FSEQ_DECODER_IO_ERROR;
             break;
         }
-        FileMgr.RenameSdFile (DoneName, FileName);
+
+        Result = ReplaceWithConverted (DoneName, FileName);
+        if (FSEQ_DECODER_OK != Result)
+        {
+            break;
+        }
+
         logcon (String ("'") + FileName + F ("' converted: ") + String (Stats.outBytes / 1024) + F (" KB in ") + String ((millis () - StartTime) / 1000) + F (" seconds"));
         Response = true;
     } while (false);
 
     if (!Response)
     {
-        if (InputFile.isOpen ()) { InputFile.close (); }
-        if (OutputFile.isOpen ()) { OutputFile.close (); }
+        if (InputFile.isOpen ())
+        {
+            InputFile.close ();
+        }
+        if (OutputFile.isOpen ())
+        {
+            OutputFile.close ();
+        }
         ESP_SD.remove (OutputName.c_str ());
-
-        String Reason;
-        if (FSEQ_DECODER_NO_ROOM == Result)
-        {
-            Reason = String (F ("the SD card does not have ")) + String (OutputBytes / 1024) + F (" KB of free space in one piece");
-        }
-        else if (FSEQ_DECODER_NO_MEMORY == Result)
-        {
-            Reason = F ("not enough memory");
-        }
-        else if (FSEQ_DECODER_IO_ERROR == Result)
-        {
-            Reason = F ("the SD card reported an error");
-        }
-        else
-        {
-            Reason = String (F ("the file is damaged (check ")) + String (Result) + ")";
-        }
-        logcon (String (CN_stars) + F ("Cannot convert '") + FileName + F ("': ") + Reason + CN_stars);
-        RecordFailure (FileName, InputBytes, Result);
+        ReportFailure (FileName, Result);
     }
+
+    // done with this file, one way or the other
+    LittleFS.remove (ProgressMarker);
 
     // DEBUG_END;
     return Response;
 } // ConvertFile
 
 //-----------------------------------------------------------------------------
-/* The record has one line per file that could not be converted: size, reason code and name, separated by tabs.
-   A file under the same name with another size is a new upload and gets its chance.
-*/
-bool c_FseqConverter::HasFailedBefore (const String & FileName, uint32_t FileSize, int * pFailureCode)
+// Tell the user, and put the file on record. InputBytes and InputStamp describe the file.
+void c_FseqConverter::ReportFailure (const String & FileName, int Code)
 {
     // DEBUG_START;
 
-    bool Response = false;
-
-    File Record = LittleFS.open (FailureRecord, "r");
-    if (Record)
+    String Reason;
+    switch (Code)
     {
-        while (Record.available ())
+        case FSEQ_DECODER_NO_ROOM:
         {
-            String Line = Record.readStringUntil ('\n');
-            int    Tab1 = Line.indexOf ('\t');
-            int    Tab2 = Line.indexOf ('\t', Tab1 + 1);
-            if ((Tab1 > 0) && (Tab2 > Tab1))
-            {
-                String Name = Line.substring (Tab2 + 1);
-                Name.trim ();
-                // the newest line about a file is the one that counts
-                if (Name.equals (FileName) && (uint32_t (Line.substring (0, Tab1).toInt ()) == FileSize))
-                {
-                    Response = true;
-                    if (nullptr != pFailureCode)
-                    {
-                        *pFailureCode = int (Line.substring (Tab1 + 1, Tab2).toInt ());
-                    }
-                }
-            }
+            Reason = String (F ("the SD card does not have ")) + String (OutputBytes / 1024) + F (" KB of free space in one piece");
+            break;
         }
-        Record.close ();
+        case FSEQ_DECODER_NO_MEMORY:
+        {
+            Reason = F ("not enough memory");
+            break;
+        }
+        case FSEQ_DECODER_IO_ERROR:
+        {
+            Reason = F ("the SD card reported an error");
+            break;
+        }
+        case FSEQ_DECODER_NOT_FSEQ:
+        {
+            Reason = F ("not a compressed sequence this firmware knows");
+            break;
+        }
+        case FSEQ_DECODER_TOO_LARGE:
+        {
+            Reason = F ("the sequence is larger than 4 GB");
+            break;
+        }
+        case FSEQ_CONVERT_READ_ONLY:
+        {
+            Reason = F ("the file is read only");
+            break;
+        }
+        case FSEQ_CONVERT_BAD_NAME:
+        {
+            Reason = F ("the SD card cannot open a file of this name");
+            break;
+        }
+        case FSEQ_CONVERT_INTERRUPTED:
+        {
+            Reason = String (F ("the device was reset during its conversion ")) + String (MaxInterruptedTries) + F (" times");
+            break;
+        }
+        default:
+        {
+            Reason = String (F ("the file is damaged (check ")) + String (Code) + ")";
+            break;
+        }
+    }
+    logcon (String (CN_stars) + F ("Cannot convert '") + FileName + F ("': ") + Reason + CN_stars);
+
+    // a read only file says so itself, at every look
+    if (FSEQ_CONVERT_READ_ONLY != Code)
+    {
+        AddFailure (FileName, InputBytes, InputStamp, Code);
     }
 
     // DEBUG_END;
-    return Response;
-} // HasFailedBefore
-
-//-----------------------------------------------------------------------------
-void c_FseqConverter::RecordFailure (const String & FileName, uint32_t FileSize, int Code)
-{
-    // DEBUG_START;
-
-    if (NumFailedThisRun < FSEQ_CONVERT_MAX_FAILURES)
-    {
-        FailedThisRun[NumFailedThisRun++] = HashName (FileName);
-    }
-
-    // Lines about files that are gone, or were uploaded again, are dropped by starting the record over when it grows.
-    File Existing = LittleFS.open (FailureRecord, "r");
-    bool StartOver = Existing && (Existing.size () > 2048);
-    if (Existing) { Existing.close (); }
-
-    // a file that fails the same way again is in the record already
-    int  RecordedCode = FSEQ_DECODER_OK;
-    bool Known        = !StartOver && HasFailedBefore (FileName, FileSize, &RecordedCode) && (RecordedCode == Code);
-
-    if (!Known)
-    {
-        File Record = LittleFS.open (FailureRecord, StartOver ? "w" : "a");
-        if (Record)
-        {
-            Record.print (String (FileSize) + '\t' + String (Code) + '\t' + FileName + '\n');
-            Record.close ();
-        }
-    }
-
-    // DEBUG_END;
-} // RecordFailure
+} // ReportFailure
 
 //-----------------------------------------------------------------------------
 /* The converted file is the same sequence, so it keeps the dates of the file it replaces. The dates of the
@@ -530,7 +1010,7 @@ bool c_FseqConverter::BeginOutput (uint32_t TotalBytes)
     if (OutputFile.open (OutputName.c_str (), O_RDWR | O_CREAT | O_TRUNC))
     {
         // One piece of the final size: tells now whether the card has the room, and lets the history be read back
-        // without walking the cluster chain.
+        // without walking the cluster chain. A card with the room only in pieces is turned down.
         Response = OutputFile.preAllocate (TotalBytes);
     }
     FeedWDT ();
@@ -542,7 +1022,8 @@ bool c_FseqConverter::BeginOutput (uint32_t TotalBytes)
 //-----------------------------------------------------------------------------
 bool c_FseqConverter::WriteOutput (uint32_t Position, const uint8_t * Data, uint32_t Size)
 {
-    bool Response = true;
+    bool     Response     = true;
+    uint32_t ProgressStep = OutputBytes / 10;
 
     if (OutputFile.curPosition () != Position)
     {
@@ -551,10 +1032,11 @@ bool c_FseqConverter::WriteOutput (uint32_t Position, const uint8_t * Data, uint
     Response = Response && (Size == OutputFile.write (Data, Size));
     KeepWatchdogFed ();
 
-    if (Response && (Position + Size >= NextProgressBytes) && (ProgressPercent < 90))
+    // a file of a few bytes has no steps to report
+    if (Response && (0 != ProgressStep) && (Position + Size >= NextProgressBytes) && (ProgressPercent < 90))
     {
         ProgressPercent   += 10;
-        NextProgressBytes += OutputBytes / 10;
+        NextProgressBytes += ProgressStep;
         logcon (String (ProgressPercent) + "%");
     }
 
