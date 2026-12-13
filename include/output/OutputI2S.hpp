@@ -59,13 +59,14 @@ public:
 
     struct OutputI2SChannelConfig_t
     {
-        uint32_t    I2SChannelId;
-        gpio_num_t  DataPin;
-        void        *arg;
-        bool        (*GetNextIntensityBitSlices) (void * arg, I2S_Item_t * data, uint32_t & numSlices, I2S_Item_t DefaultIntensitySliceData) = nullptr;
-        bool        (*StartNewFrame) (void*arg) = nullptr;
-        void        (*SetDefaultDataValue) (void*arg, I2S_Item_t DefaultIntensitySliceData) = nullptr;
-        bool        IdleLevelIsHigh;
+        uint32_t      I2SChannelId;
+        gpio_num_t    DataPin;
+        void          *arg;
+        bool          (*GetNextIntensityBitSlices) (void * arg, I2S_Item_t * data, uint32_t & numSlices, I2S_Item_t DefaultIntensitySliceData) = nullptr;
+        bool          (*StartNewFrame) (void*arg) = nullptr;
+        void          (*SetDefaultDataValue) (void*arg, I2S_Item_t DefaultIntensitySliceData) = nullptr;
+        OutputI2SChannelConfig_t * NextPort;
+        bool          IdleLevelIsHigh;
         volatile bool IsRunning;    // set true when processing data in the ISR
         volatile bool IsEnabled;    // true means the ISR can call the driver entry points
         volatile bool HasDataToSend;// true means the driver has reported that it has data to send.
@@ -101,7 +102,7 @@ public:
 
 private:
     // array of configuration settings
-    OutputI2SChannelConfig_t OutputI2SSlotConfigs[I2S_MAX_NUM_PORTS];
+    OutputI2SChannelConfig_t OutputI2SSlotConfigs[I2S_MAX_NUM_PORTS + 1];
     OutputI2SChannelConfig_t * pCurrentPort = OutputI2SSlotConfigs;
 
     bool ISR_MoveToNextPort();
@@ -113,6 +114,22 @@ private:
     esp_i2s_parallel    i2sParallel;
     I2S_Item_t          DefaultIntensitySliceData = I2S_Item_t(-1);
 
+    #ifdef USE_I2S_DEBUG_COUNTERS
+
+    I2SDebugCounters_t I2SDebugCounters;
+
+    #define I2S_DEBUG_INC_COUNTER(c)      {(++I2SDebugCounters.c); if(pCurrentPort){pCurrentPort->I2SDebugCounters.c++;}}
+    #define I2S_DEBUG_COUNTER(c)          (I2SDebugCounters.c)
+    #define I2S_DEBUG_PORT_COUNTER(p, c)  (p->I2SDebugCounters.c)
+
+    #else
+
+    #define I2S_DEBUG_INC_COUNTER(c)
+    #define I2S_DEBUG_COUNTER(c)
+    #define I2S_DEBUG_PORT_COUNTER(p, c)
+
+    #endif // def USE_I2S_DEBUG_COUNTERS
+
 public:
     c_OutputI2S ();
     virtual ~c_OutputI2S ();
@@ -123,25 +140,9 @@ public:
     void        GetStatus           (ArduinoJson::JsonObject& jsonStatus);
     void        GetDriverName       (String &value)  { value = F("I2S"); }
     uint32_t    GetNumTimeSlicesForTargetTimeNS    (uint32_t BitTimeInNanoSec);
-    void        EnableOutput      (uint32_t I2SChannelId, bool NewState);
+    void        EnableOutput        (uint32_t I2SChannelId, bool NewState);
     void        SetGpio             (uint32_t I2SChannelId, gpio_num_t NewGpio);
     void        ISR_Handler         (void * _TransmitDmaBuffer);
-
-#ifdef USE_I2S_DEBUG_COUNTERS
-
-    I2SDebugCounters_t I2SDebugCounters;
-
-    #define I2S_DEBUG_INC_COUNTER(p) { (++I2SDebugCounters.p); ++pCurrentPort->I2SDebugCounters.p; }
-    #define I2S_DEBUG_COUNTER(p)  (I2SDebugCounters.p)
-    #define I2S_DEBUG_PORT_COUNTER(p)  (pCurrentPort->I2SDebugCounters.p)
-
-#else
-
-    #define I2S_DEBUG_INC_COUNTER(p)
-    #define I2S_DEBUG_COUNTER(p)
-    #define I2S_DEBUG_PORT_COUNTER(p)
-
-#endif // def USE_I2S_DEBUG_COUNTERS
 
 }; // c_OutputI2S
 

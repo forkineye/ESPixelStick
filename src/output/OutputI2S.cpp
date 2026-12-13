@@ -91,15 +91,8 @@ bool IRAM_ATTR c_OutputI2S::ISR_MoveToNextPort ()
         I2S_DEBUG_INC_COUNTER (ISR_MoveToNextPortII);
 
         // next port
-        ++pCurrentPort;
+        pCurrentPort = pCurrentPort->NextPort;
         
-        // handle wrap around
-        if (pCurrentPort >= &OutputI2SSlotConfigs[I2S_MAX_NUM_PORTS])
-        {
-            I2S_DEBUG_INC_COUNTER (ISR_MoveToNextPortIII);
-            pCurrentPort = &OutputI2SSlotConfigs[0];
-        }
-
         I2S_DEBUG_INC_COUNTER (ISR_MoveToNextPortIV);
 
         // did we find a port to output?
@@ -153,12 +146,18 @@ c_OutputI2S::c_OutputI2S ()
         CurrentChannel.IsEnabled = false;
         CurrentChannel.IsRunning = false;
         CurrentChannel.HasDataToSend = false;
+        CurrentChannel.NextPort = &OutputI2SSlotConfigs[id]; // ID has already been incremented
 
         #ifdef USE_I2S_DEBUG_COUNTERS
         // clear the stats buffer
         memset(&CurrentChannel.I2SDebugCounters, 0, sizeof(CurrentChannel.I2SDebugCounters));
         #endif // def USE_I2S_DEBUG_COUNTERS
-    }
+    } // for (auto & CurrentChannel : OutputI2SSlotConfigs)
+
+    OutputI2SSlotConfigs[I2S_MAX_NUM_PORTS - 1].NextPort = &OutputI2SSlotConfigs[0]; // Link last port to the first port
+    OutputI2SSlotConfigs[I2S_MAX_NUM_PORTS].NextPort = &OutputI2SSlotConfigs[0]; // Link the extra port to the first port
+
+    pCurrentPort = &OutputI2SSlotConfigs[I2S_MAX_NUM_PORTS]; // point at the extra port
 
     uint BufferId = 0;
     for (auto &CurrentDmaBuffer : TransmitDmaBuffers)
@@ -341,11 +340,11 @@ void c_OutputI2S::RegisterSlotDevice (OutputI2SChannelConfig_t config, I2S_Item_
         }
 
         auto & currentConfig = OutputI2SSlotConfigs[config.I2SChannelId];
-        currentConfig.arg = config.arg;
-        currentConfig.GetNextIntensityBitSlices = config.GetNextIntensityBitSlices;
-        currentConfig.StartNewFrame = config.StartNewFrame;
-        currentConfig.SetDefaultDataValue = config.SetDefaultDataValue;
-        currentConfig.IdleLevelIsHigh = config.IdleLevelIsHigh;
+        currentConfig.arg                          = config.arg;
+        currentConfig.GetNextIntensityBitSlices    = config.GetNextIntensityBitSlices;
+        currentConfig.StartNewFrame                = config.StartNewFrame;
+        currentConfig.SetDefaultDataValue          = config.SetDefaultDataValue;
+        currentConfig.IdleLevelIsHigh              = config.IdleLevelIsHigh;
 
         DataBit = 1 << config.I2SChannelId;
         DataBitMask = ~ (1 << config.I2SChannelId);
