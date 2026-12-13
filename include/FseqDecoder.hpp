@@ -81,6 +81,7 @@ struct FseqDecoderConfig_t
 #define FSEQ_DECODER_NO_ROOM    -3 ///< BeginOutput refused the size
 #define FSEQ_DECODER_IO_ERROR   -4 ///< a card read or write failed
 #define FSEQ_DECODER_NOT_FSEQ   -5 ///< not an FSEQ V2 file compressed with zstd or zlib
+#define FSEQ_DECODER_TOO_LARGE  -6 ///< the uncompressed file would not fit in 4 GB
 
 /// Returns FSEQ_DECODER_OK, one of the negative codes above, or a positive number when the file is damaged
 /// (the source line of the check that failed, for diagnosis).

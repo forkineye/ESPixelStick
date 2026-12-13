@@ -1020,6 +1020,10 @@ function ShowFileStatus(jqSelector, status) {
         "memory":      "Compressed: not enough memory to convert it",
         "carderror":   "Compressed: SD card error during the conversion",
         "unsupported": "Compressed in a way this controller cannot convert",
+        "toolarge":    "Compressed: larger than 4 GB once converted",
+        "readonly":    "Compressed: read only, so it cannot be replaced",
+        "name":        "Compressed: the name is too long or cannot be opened",
+        "interrupted": "Compressed: the controller was reset while converting it",
         "short":       "Incomplete: shorter than its header says"
     };
 

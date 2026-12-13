@@ -64,7 +64,8 @@ public:
 
     void    Begin     ();
     void    Poll      ();
-    void    SetFtpSessionOpen (bool value) { FtpSessionOpen = value; }
+    void    SetFtpSessionOpen (bool value) { FtpSessionOpen = value; FtpSessionActivityMs = millis () | 1; }
+    void    NoteFtpActivity () { FtpSessionActivityMs = millis () | 1; }
     void    RequestFseqListRebuild () { FseqListRebuildRequestMs = millis () | 1; }   ///< rebuild from Poll() a second from now, outside the caller's context
     void    ServePendingFseqListRebuild (bool Now);  ///< run a requested rebuild once its delay has passed, or at once when Now
     void    GetConfig (JsonObject& json);
@@ -148,6 +149,7 @@ public:
 
 private:
     void    PollFileConversion ();
+    bool    IsBusyForFileConversion ();
     void    SetSpiIoPins ();
     void    SetSdSpeed ();
     void    ResetSdCard ();
@@ -204,6 +206,10 @@ private:
     uint32_t NumFilesToConvert = 0;          ///< compressed sequences the last list build found
     uint32_t FilesToConvertKB = 0;           ///< the room they take once converted
     uint32_t ConvertQuietSinceMs = 0;        ///< millis() since when nothing has been uploading or playing, 0 when not counting
+    uint32_t ConvertSignature = 0;           ///< stands for the set of files the last list build found waiting
+    uint32_t BootConvertSignature = 0;       ///< the same for what the start left waiting: a reboot for that set would change nothing
+    uint32_t NumFilesWithoutRoom = 0;        ///< of the waiting files, those the card had no room to convert
+    uint32_t FtpSessionActivityMs = 0;       ///< millis() | 1 of the last sign of life of the FTP session
     char     FtpUserName[65] = "esps";
     char     FtpPassword[65] = "esps";
     char     WelcomeString[65] = "ESPS V4 FTP";
@@ -213,6 +219,7 @@ private:
     bool     FoundZipFile = false;
     bool     ConvertRebootArmed = false;     ///< the card changed since the start, so a reboot to convert or unzip is worth taking
     bool     FtpSessionOpen = false;
+    bool     ConvertRebootRequested = false; ///< the reboot to convert is counting down
 
 public: struct __attribute__((__packed__, aligned(4))) CSD {
 	public: union {

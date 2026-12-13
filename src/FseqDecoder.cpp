@@ -86,6 +86,7 @@ struct State_t
     Reader_t hdr, lit, seq;
     Sink_t   out;
     void *   tables;
+    int      failCode;
 };
 
 State_t * pState = nullptr;
@@ -95,8 +96,19 @@ void Fail (int Code) __attribute__ ((noreturn));
 #else
 __declspec (noreturn) void Fail (int Code);
 #endif
-void Fail (int Code) { longjmp (pState->env, Code); }
+void Fail (int Code)
+{
+    pState->failCode = Code;
+    longjmp (pState->env, 1);
+}
 #define DAMAGED() Fail (__LINE__)
+// fewer than n bytes between p and end. p may already be past end (a header that runs off its block), so the
+// subtraction alone is not enough: it would wrap around and pass.
+#define NEED(p, end, n) \
+    do \
+    { \
+        if (((p) > (end)) || (uint32_t ((end) - (p)) < uint32_t (n))) { DAMAGED (); } \
+    } while (false)
 
 //-----------------------------------------------------------------------------
 void ReaderLoad (Reader_t & r, uint32_t s)
@@ -1132,20 +1144,21 @@ uint32_t ZstdFrame (Zstd_t & z, uint32_t pos, uint32_t end)
     Reader_t &           hdr = z.S->hdr;
     Sink_t &             out = z.S->out;
     FseqDecoderStats_t * st  = out.st;
-    if (end - pos < 4) { DAMAGED (); }
+    NEED (pos, end, 4);
     uint32_t magic = At (hdr, pos) | (uint32_t (At (hdr, pos + 1)) << 8) | (uint32_t (At (hdr, pos + 2)) << 16) | (uint32_t (At (hdr, pos + 3)) << 24);
     if ((magic & 0xFFFFFFF0u) == 0x184D2A50u)
     {
         // skippable frame
-        if (end - pos < 8) { DAMAGED (); }
+        NEED (pos, end, 8);
         uint32_t n = At (hdr, pos + 4) | (uint32_t (At (hdr, pos + 5)) << 8) | (uint32_t (At (hdr, pos + 6)) << 16) | (uint32_t (At (hdr, pos + 7)) << 24);
-        if (end - pos - 8 < n) { DAMAGED (); }
+        NEED (pos + 8, end, n);
         Response = pos + 8 + n;
     }
     else
     {
         if (magic != 0xFD2FB528u) { DAMAGED (); }
         uint32_t p        = pos + 4;
+        NEED (p, end, 1);
         uint8_t  fhd      = At (hdr, p++);
         int      fcsFlag  = fhd >> 6;
         bool     single   = (fhd >> 5) & 1;
@@ -1153,6 +1166,7 @@ uint32_t ZstdFrame (Zstd_t & z, uint32_t pos, uint32_t end)
         if (fhd & 0x08) { DAMAGED (); }
         if (!single)
         {
+            NEED (p, end, 1);
             uint8_t wd  = At (hdr, p++);
             int     exp = 10 + (wd >> 3);
             if (exp <= 30)
@@ -1163,7 +1177,9 @@ uint32_t ZstdFrame (Zstd_t & z, uint32_t pos, uint32_t end)
             }
         }
         if (fhd & 3) { DAMAGED (); } // a dictionary
-        p += (fcsFlag == 0) ? (single ? 1u : 0u) : (1u << fcsFlag);
+        uint32_t fcsBytes = (fcsFlag == 0) ? (single ? 1u : 0u) : (1u << fcsFlag);
+        NEED (p, end, fcsBytes);
+        p += fcsBytes;
         st->frames++;
         out.frameBase = out.total;
         z.hufBits     = 0;
@@ -1176,7 +1192,7 @@ uint32_t ZstdFrame (Zstd_t & z, uint32_t pos, uint32_t end)
         bool last     = false;
         while (!last)
         {
-            if (end - p < 3) { DAMAGED (); }
+            NEED (p, end, 3);
             uint32_t bh = At (hdr, p) | (uint32_t (At (hdr, p + 1)) << 8) | (uint32_t (At (hdr, p + 2)) << 16);
             p += 3;
             last           = bh & 1;
@@ -1184,19 +1200,19 @@ uint32_t ZstdFrame (Zstd_t & z, uint32_t pos, uint32_t end)
             uint32_t bsize = bh >> 3;
             if (type == 0)
             {
-                if (end - p < bsize) { DAMAGED (); }
+                NEED (p, end, bsize);
                 for (uint32_t i = 0; i < bsize; i++) { Literal (out, At (hdr, p + i)); }
                 p += bsize;
             }
             else if (type == 1)
             {
-                if (end - p < 1) { DAMAGED (); }
+                NEED (p, end, 1);
                 uint8_t c = At (hdr, p++);
                 for (uint32_t i = 0; i < bsize; i++) { Literal (out, c); }
             }
             else if (type == 2)
             {
-                if (end - p < bsize) { DAMAGED (); }
+                NEED (p, end, bsize);
                 CompressedBlock (z, p, bsize);
                 p += bsize;
             }
@@ -1208,7 +1224,7 @@ uint32_t ZstdFrame (Zstd_t & z, uint32_t pos, uint32_t end)
         }
         if (checksum)
         {
-            if (end - p < 4) { DAMAGED (); }
+            NEED (p, end, 4);
             p += 4;
         }
         Response = p;
@@ -1241,7 +1257,7 @@ void Convert (State_t & S, c_FseqDecoderIo & io)
     if ((32 + indexBytes > dataOff) || (dataOff > hdr.size)) { DAMAGED (); }
     uint32_t newData = dataOff - indexBytes;
     uint64_t raw     = uint64_t (channels) * frames;
-    if (raw + newData > 0xFFFFFFFFull) { DAMAGED (); }
+    if (raw + newData > 0xFFFFFFFFull) { Fail (FSEQ_DECODER_TOO_LARGE); }
     if (!io.BeginOutput (newData + uint32_t (raw))) { Fail (FSEQ_DECODER_NO_ROOM); }
     out.limit = newData + uint32_t (raw);
     size_t TableBytes = (ctype == 1) ? sizeof (Zstd_t) : sizeof (InflateTables_t);
@@ -1377,9 +1393,17 @@ int FseqDecoderRun (c_FseqDecoderIo & Io, const FseqDecoderConfig_t & Config, Fs
         while ((1u << shift) < segBytes) { shift++; }
         S->out.segShift = shift;
 
-        pState   = S;
-        Response = setjmp (S->env);
-        if (0 == Response) { Convert (*S, Io); }
+        pState = S;
+        if (0 == setjmp (S->env))
+        {
+            Convert (*S, Io);
+            Response = FSEQ_DECODER_OK;
+        }
+        else
+        {
+            // an error left Convert through Fail
+            Response = S->failCode;
+        }
         Stats.outBytes = S->out.total;
         pState         = nullptr;
     } while (false);

@@ -25,6 +25,11 @@
 
 #include "FseqDecoder.hpp"
 
+// Reasons a file is not converted that the converter finds itself. They continue the FSEQ_DECODER_ codes.
+#define FSEQ_CONVERT_READ_ONLY   -20 ///< the compressed file is read only, so it cannot be replaced
+#define FSEQ_CONVERT_BAD_NAME    -21 ///< the name is too long for the working files, or cannot be opened
+#define FSEQ_CONVERT_INTERRUPTED -22 ///< the device was reset during the conversion, several times in a row
+
 class c_FseqConverter : public c_FseqDecoderIo
 {
 public:
@@ -41,18 +46,22 @@ public:
         NotASequence,
         Ready,          ///< the player can use it
         WaitsForConversion,
-        CannotConvert,  ///< compressed, and a conversion failed: see the failure code
+        CannotConvert,  ///< compressed, and not converted: see the failure code
         Short,          ///< uncompressed, with fewer bytes than its header announces
     };
     /// What a file in the root of the card is to the player. pOutputKB gets the size a compressed sequence will have
-    /// once converted, pFailureCode the FSEQ_DECODER_ code of the failed conversion (both may be nullptr).
-    static FileState_t GetFileState (const String & FileName, FsFile & File, uint32_t * pOutputKB, int * pFailureCode);
+    /// once converted, pFailureCode the FSEQ_DECODER_ or FSEQ_CONVERT_ code of a file that cannot be converted, and
+    /// pWillRetry whether Run() tries such a file again at the next start (all three may be nullptr).
+    static FileState_t GetFileState (const String & FileName, FsFile & File, uint32_t * pOutputKB, int * pFailureCode, bool * pWillRetry = nullptr);
     /// The word the file list carries for a state, nullptr for a file that needs none.
     static const char * GetFileStateName (FileState_t State, int FailureCode);
 
-    /// True for a file in the root of the card that Run() would convert: an FSEQ V2 file with compressed frame data
-    /// that has not failed before. pOutputKB, when given, gets the size the converted file will have.
+    /// True for a file in the root of the card that Run() would work on at the next start: an FSEQ V2 file with
+    /// compressed frame data that has not failed for good. pOutputKB, when given, gets the size the converted file
+    /// will have.
     static bool NeedsConversion (const String & FileName, FsFile & File, uint32_t * pOutputKB = nullptr);
+    /// A file of this name was deleted or is being replaced: what is on record about it no longer applies.
+    static void ForgetFile (const String & FileName);
     void     GetDriverName (String & value) { value = F ("FseqConv"); }
 
     // c_FseqDecoderIo
@@ -73,28 +82,27 @@ private:
         Convert,
     };
 
-#   define FSEQ_CONVERT_MAX_FAILURES 8
-
     Work_t   FindWork (String & FileName);
+    void     RemoveLeftover (const String & FileName);
+    bool     FinishRename (const String & DoneName);
     bool     ConvertFile (const String & FileName);
-    static bool HasFailedBefore (const String & FileName, uint32_t FileSize, int * pFailureCode);
-    void     RecordFailure (const String & FileName, uint32_t FileSize, int Code);
+    int      ReplaceWithConverted (const String & DoneName, const String & FinalName);
+    void     ReportFailure (const String & FileName, int Code);
+    void     PrepareRecord ();
     void     KeepWatchdogFed ();
     void     CopyFileTimes ();
 
     FsFile   InputFile;
     FsFile   OutputFile;
     String   OutputName;
+    uint32_t DirPosition = 0;       ///< how far Run() has come in the root directory: every entry is looked at once
     uint32_t InputBytes = 0;
+    uint32_t InputStamp = 0;        ///< modify date and time of the input, as the card stores them
     uint32_t OutputBytes = 0;
     uint32_t NextProgressBytes = 0;
     uint32_t OperationCount = 0;
     uint32_t NumWorkItems = 0;
-    uint32_t FailedThisRun[FSEQ_CONVERT_MAX_FAILURES]; ///< name hashes: a file is tried once per run even if the record cannot be written
-    uint8_t  NumFailedThisRun = 0;
     uint8_t  ProgressPercent = 0;
-
-protected:
 
 }; // c_FseqConverter
 
