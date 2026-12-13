@@ -372,7 +372,9 @@ void c_FileMgr::ServePendingFseqListRebuild (bool Now)
 {
     // not while an HTTP upload is in flight: that path rebuilds the list itself when it is done
     if ((0 != FseqListRebuildRequestMs) && (INVALID_FILE_HANDLE == fsUploadFileHandle) &&
-        (Now || ((millis () - FseqListRebuildRequestMs) >= FseqListRebuildDelayMs)))
+        // the stored time has its low bit set (0 means no request), so the time compared with it gets the same:
+        // without that, a look in the millisecond of the request sees a huge elapsed time and rebuilds at once
+        (Now || (((millis () | 1) - FseqListRebuildRequestMs) >= FseqListRebuildDelayMs)))
     {
         FseqListRebuildRequestMs = 0;
         BuildFseqList(false);
