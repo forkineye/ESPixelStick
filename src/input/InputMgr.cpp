@@ -780,7 +780,8 @@ void c_InputMgr::Process ()
         {
             // DEBUG_V("Clear Input Buffer");
             OutputMgr.ClearBuffer ();
-            RestartBlankTimer (InputSecondaryChannelId);
+            // only the timer: nothing arrived, so this is not RestartBlankTimer()
+            BlankEndTime[int(InputSecondaryChannelId)].StartTimer(config.BlankDelay * 1000, false);
         } // ALL blank timers have expired
 
         // Tell the WiFi driver whether show data is arriving on the primary input. It
