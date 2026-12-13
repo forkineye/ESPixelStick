@@ -1,19 +1,32 @@
 # Update firmware.json files
-import os, json
+import json
+import os
 
-version = "dev"
 RELEASE = "ESPS_RELEASE"
 
-with open("dist/firmware/VERSION", "r") as file:
-    version = file.readline().rstrip()
-    file.close
 
-with open("dist/firmware/firmware.json", "r+") as file:
-    data = json.load(file)
-    if RELEASE in os.environ:
-        data["release"] = f"ESPixelStick {version}"
-    else:
-        data["release"] = f"ESPixelStick {version} (untested)"
-    file.seek(0)
-    json.dump(data, file)
-    file.truncate()
+def update_firmware_json(version_path, firmware_path, is_release):
+    with open(version_path, "r") as file:
+        version = file.readline().rstrip()
+
+    with open(firmware_path, "r+") as file:
+        data = json.load(file)
+        if is_release:
+            data["release"] = f"ESPixelStick {version}"
+        else:
+            data["release"] = f"ESPixelStick {version} (untested)"
+        file.seek(0)
+        json.dump(data, file)
+        file.truncate()
+
+
+def main():
+    update_firmware_json(
+        "dist/firmware/VERSION",
+        "dist/firmware/firmware.json",
+        RELEASE in os.environ,
+    )
+
+
+if __name__ == "__main__":
+    main()

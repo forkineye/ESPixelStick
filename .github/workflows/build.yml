@@ -3,6 +3,17 @@ on: [push, pull_request, workflow_dispatch]
 env:
   VERSION_BASE: "4.0"
 jobs:
+  test:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Run automated tests
+        run: python -m unittest discover -s tests -v
+
   firmware:
     strategy:
       # one target that fails (a throttled library clone, for example) must not cancel the others
@@ -233,7 +244,7 @@ jobs:
           path: debug
 
   package:
-    needs: firmware
+    needs: [firmware, test]
     runs-on: ubuntu-26.04
     steps:
       # Checkout ESPixelStick
