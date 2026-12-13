@@ -99,23 +99,21 @@ void c_OutputWS2811I2S::Begin ()
 
     c_OutputWS2811::Begin ();
 
-    // make sure we are in the paused state
+    // make sure we are in the paused state (gets unpaused later)
     PauseOutput (true);
 
-    // DEBUG_V (String ("DataPin: ") + String (DataPin));
-
-    FrameResetSliceCount        = 0;
+    FrameResetSliceCount          = 0;
     FrameResetRemainingSliceCount = 0;
 
     c_OutputI2S::OutputI2SChannelConfig_t OutputI2SConfig;
-    OutputI2SConfig.I2SChannelId              = uint32_t (OutputPortDefinition.PortId);
-    OutputI2SConfig.DataPin                   = gpio_num_t (OutputPortDefinition.gpios.data);
-    OutputI2SConfig.arg                       = this;
-    OutputI2SConfig.StartNewFrame             = StartNewFrameBase;
-    OutputI2SConfig.GetNextIntensityBitSlices = GetDataSlicesToSendBase;
-    OutputI2SConfig.SetDefaultDataValue       = SetDefaultDataValueBase;
-    OutputI2SConfig.IdleLevelIsHigh           = true; // idle is low
-    OutputI2SConfig.IsEnabled                  = false; // do not output data
+    OutputI2SConfig.I2SChannelId                 = uint32_t (OutputPortDefinition.PortId);
+    OutputI2SConfig.DataPin                      = gpio_num_t (OutputPortDefinition.gpios.data);
+    OutputI2SConfig.arg                          = this;
+    OutputI2SConfig.StartNewFrame                = StartNewFrameBase;
+    OutputI2SConfig.GetNextIntensityBitSlices    = GetDataSlicesToSendBase;
+    OutputI2SConfig.SetDefaultDataValue          = SetDefaultDataValueBase;
+    OutputI2SConfig.IdleLevelIsHigh              = true; // idle is low
+    OutputI2SConfig.IsEnabled                    = false; // do not output data
 
     I2Sdriver->RegisterSlotDevice (OutputI2SConfig, DataBit, DataBitMask);
 
@@ -134,7 +132,7 @@ void c_OutputWS2811I2S::CalculateFrameBitSlices ()
     // DEBUG_START;
 
     FrameResetSliceCount = I2Sdriver->GetNumTimeSlicesForTargetTimeNS (InterFrameGapInMicroSec * NanoSecondsInAMicroSecond);
-    FrameResetSliceCount = (FrameResetSliceCount + (sizeof(c_OutputI2S::I2SDataAsUint_t) - 1)) & ~(sizeof(c_OutputI2S::I2SDataAsUint_t) - 1); // round up to the nearest multiple of the data type size
+    FrameResetSliceCount = (FrameResetSliceCount + (sizeof (c_OutputI2S::I2SDataAsUint_t) - 1)) & ~ (sizeof (c_OutputI2S::I2SDataAsUint_t) - 1); // round up to the nearest multiple of the data type size
     // DEBUG_V (String ("        FrameResetSliceCount: ") + String (FrameResetSliceCount));
 
     // DEBUG_END;
@@ -155,13 +153,13 @@ bool c_OutputWS2811I2S::SetConfig (ArduinoJson::JsonObject& jsonConfig)
 
     if (OutputBufferSize)
     {
-        // DEBUG_V ("start the transmiter");
+        // DEBUG_V ("start the transmitter");
         CalculateFrameBitSlices ();
         PauseOutput (false);
     }
     else
     {
-        // DEBUG_V ("stop the transmiter");
+        // DEBUG_V ("stop the transmitter");
         PauseOutput (true);
     }
 
@@ -180,14 +178,14 @@ void c_OutputWS2811I2S::SetOutputBufferSize (uint32_t NumChannelsToOutput)
 
     if (OutputBufferSize)
     {
-        // DEBUG_V ("start the transmiter");
+        // DEBUG_V ("start the transmitter");
         PauseOutput (true);
         CalculateFrameBitSlices ();
         PauseOutput (false);
     }
     else
     {
-        // DEBUG_V ("stop the transmiter");
+        // DEBUG_V ("stop the transmitter");
         PauseOutput (true);
     }
 
@@ -339,7 +337,7 @@ bool IRAM_ATTR c_OutputWS2811I2S::ISR_GetNextDataSlicesToSend (c_OutputI2S::I2S_
         {
             INC_WS2811_I2S_DEBUG_COUNTER (DataI);
 
-            uint NumBitsToSend = numSlices / sizeof(c_OutputI2S::I2SDataAsUint_t);
+            uint NumBitsToSend = numSlices / sizeof (c_OutputI2S::I2SDataAsUint_t);
 
             while (NumBitsToSend > 0)
             {
@@ -348,8 +346,8 @@ bool IRAM_ATTR c_OutputWS2811I2S::ISR_GetNextDataSlicesToSend (c_OutputI2S::I2S_
                 * ((c_OutputI2S::I2SDataAsUint_t*) pDataToSend) = (DataPattern & DataPatternMask) ? OneBit : ZeroBit;
 
                 --NumBitsToSend;
-                numSlices -= sizeof(c_OutputI2S::I2SDataAsUint_t);
-                pDataToSend += sizeof(c_OutputI2S::I2SDataAsUint_t);
+                numSlices -= sizeof (c_OutputI2S::I2SDataAsUint_t);
+                pDataToSend += sizeof (c_OutputI2S::I2SDataAsUint_t);
 
                 DataPatternMask = DataPatternMask >> 1;
 
@@ -359,14 +357,14 @@ bool IRAM_ATTR c_OutputWS2811I2S::ISR_GetNextDataSlicesToSend (c_OutputI2S::I2S_
                     INC_WS2811_I2S_DEBUG_COUNTER (DataIII);
 
                     // try to get another data pattern to send
-                    if(!ISR_SetUpNextDataToSend())
+                    if (!ISR_SetUpNextDataToSend ())
                     {
                         INC_WS2811_I2S_DEBUG_COUNTER (DataIV);
                         // stop sending data bits
                         OutputWS2811I2S_FSM_State = c_OutputWS2811I2S::OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle;
                         MoreDataToSend = false;
                         break;
-                    } // end if(!ISR_SetUpNextDataToSend())
+                    } // end if (!ISR_SetUpNextDataToSend ())
                 } // end new data pattern needed
             } // end while (NumBitsToSend > 0)
 
