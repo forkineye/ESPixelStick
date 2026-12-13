@@ -938,11 +938,9 @@ void c_FPPDiscovery::ProcessFile (
             break;
         }
 
-        uint32_t ContentLength = 0;
-        if(request->hasHeader(F("Content-Length")))
-        {
-            ContentLength = atoi (request->getHeader(F("Content-Length"))->value().c_str());
-        }
+        // ContentLength is the size of the file when the caller knows it (a raw body), and 0 when it does not:
+        // the Content-Length header of a multipart upload also counts the framing around the file, so it
+        // cannot be compared with the bytes of the file that arrive.
 
         // DEBUG_V (String ("         name: ") + filename);
         // DEBUG_V (String ("        index: ") + String (index));
@@ -1104,7 +1102,7 @@ void c_FPPDiscovery::ProcessBody (
 
         } // end 0 == index
 
-        ProcessFile (request, UploadFileName, index, data, len, (total <= (index + len)), 0);
+        ProcessFile (request, UploadFileName, index, data, len, (total <= (index + len)), total);
 
     } while (false);
 
