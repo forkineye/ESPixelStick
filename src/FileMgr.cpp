@@ -79,8 +79,8 @@ FtpServer   ftpSrv;
 static const uint32_t FileConvertQuietMs = 45000;      ///< how long nothing may be uploading or playing before the reboot that converts waiting files
 static const uint32_t FileConvertInputQuietMs = 5000;  ///< input data newer than this means a show is running
 static const uint32_t FileConvertFtpIdleMs = 600000;   ///< an FTP session without a sign of life for this long no longer holds the reboot off
-static const uint32_t FileConvertUpdateQuietMs = 10000; ///< a firmware update whose last piece is older than this is over, one way or the other
-static const uint32_t FileConvertRebootLoops = 10000;  ///< loop() passes between the reboot request and the reboot, so that DelayReboot() can still hold it off
+static const uint32_t FileConvertUpdateQuietMs = 60000; ///< a firmware update whose last piece is older than this is over, one way or the other
+static const uint32_t FileConvertRebootLoops = 10000;  ///< loop() passes between the reboot request and the reboot, so that a DelayReboot() of somebody else can still hold it off
 static const uint32_t FseqListRebuildDelayMs = 1000;   ///< how long Poll() waits after an FTP change before rebuilding the list
 
 void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalSpace)
@@ -119,7 +119,6 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
             // and its buffers are still alive, and the rebuild's file open then runs out of heap on
             // an ESP8266. Poll() does it a second from now, when the transfer has been torn down.
             FileMgr.RequestFseqListRebuild();
-            FileMgr.NoteCardRoomChanged();
             LOG_PORT.println (F ("FTP: Free space change. Rebuilding FSEQ file list"));
             break;
         }
@@ -446,11 +445,8 @@ void c_FileMgr::PollFileConversion ()
     {
         if (ConvertRebootRequested)
         {
-            // counting down: whatever starts now still gets to finish
-            if (IsBusyForFileConversion ())
-            {
-                DelayReboot (FileConvertRebootLoops);
-            }
+            // On its way. Nothing is held here: with a reboot pending the inputs and outputs stand still, so
+            // holding it would leave the device dark instead of letting something run.
             break;
         }
 
@@ -464,8 +460,10 @@ void c_FileMgr::PollFileConversion ()
             break;
         }
 
-        uint32_t Now = millis ();
-        if (IsBusyForFileConversion () || (0 == ConvertQuietSinceMs))
+        uint32_t Now        = millis ();
+        // read once: on the ESP32 the web server's task may clear it meanwhile
+        uint32_t QuietSince = ConvertQuietSinceMs;
+        if (IsBusyForFileConversion () || (0 == QuietSince))
         {
             // busy, or the first look since the files arrived: the quiet time starts now
             ConvertQuietSinceMs = Now | 1;
@@ -473,7 +471,7 @@ void c_FileMgr::PollFileConversion ()
         }
 
         // the stored time has its low bit set (0 means not counting), so the same goes for the time compared with it
-        if (((Now | 1) - ConvertQuietSinceMs) < FileConvertQuietMs)
+        if (((Now | 1) - QuietSince) < FileConvertQuietMs)
         {
             break;
         }
@@ -492,9 +490,9 @@ void c_FileMgr::PollFileConversion ()
         }
 #endif // def SUPPORT_UNZIP
         logcon (Reason);
-        // Not at once: a configuration save or an upload that starts in this very pass holds the reboot off. The
-        // inputs and outputs stay as they are, so that a show that starts now is seen and holds it off as well.
-        RequestReboot (Reason, FileConvertRebootLoops, true);
+        // Not at once: a configuration upload that starts in this very pass holds the reboot off with its own
+        // DelayReboot(), and the configuration save at the end of loop() gets its turn.
+        RequestReboot (Reason, FileConvertRebootLoops);
     } while (false);
 
     // xDEBUG_END;
@@ -633,9 +631,10 @@ void c_FileMgr::GetStatus (JsonObject& json)
         // seconds until it is taken (-1: not counting down)
         JsonObject jsonConvert = json[F ("fseqconvert")].to<JsonObject> ();
         int32_t    Seconds     = ConvertRebootRequested ? 0 : -1;
-        if (ConvertRebootArmed && (0 != ConvertQuietSinceMs))
+        uint32_t   QuietSince  = ConvertQuietSinceMs;
+        if (ConvertRebootArmed && (0 != QuietSince))
         {
-            uint32_t Waited = (millis () | 1) - ConvertQuietSinceMs;
+            uint32_t Waited = (millis () | 1) - QuietSince;
             Seconds = (Waited < FileConvertQuietMs) ? int32_t ((FileConvertQuietMs - Waited) / 1000) : 0;
         }
         JsonWrite (jsonConvert, F ("count"),   NumFilesToConvert);
@@ -1447,7 +1446,11 @@ void c_FileMgr::DeleteSdFile (const String & FileName)
         c_FseqConverter::ForgetFile(FileName);
 #endif // def SUPPORT_FSEQ_CONVERT
         BuildFseqList(false);
-        NoteCardRoomChanged();
+        // the leftover of an upload that failed made no room worth a reboot
+        if (!FileName.endsWith (UploadTempSuffix))
+        {
+            NoteCardRoomChanged();
+        }
     }
 #endif // def SIMULATE_SD
 
@@ -2254,7 +2257,7 @@ void c_FileMgr::NoteCardRoomChanged ()
 {
     // DEBUG_START;
 
-    if (0 != NumFilesWithoutRoom)
+    if (!IsBooting && (0 != NumFilesWithoutRoom))
     {
         BootConvertSignature = ~ConvertSignature;
         ConvertRebootArmed   = true;

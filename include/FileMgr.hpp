@@ -67,7 +67,7 @@ public:
     void    SetFtpSessionOpen (bool value) { FtpSessionOpen = value; FtpSessionActivityMs = millis () | 1; }
     void    NoteFtpActivity () { FtpSessionActivityMs = millis () | 1; }
     bool    IsFtpSessionOpen () { return FtpSessionOpen; }
-    void    NoteCardRoomChanged ();          ///< files left the card: sequences that had no room are worth a reboot
+    void    NoteCardRoomChanged ();          ///< a file was deleted from the card: sequences that had no room are worth a reboot
     void    RequestFseqListRebuild () { FseqListRebuildRequestMs = millis () | 1; }   ///< rebuild from Poll() a second from now, outside the caller's context
     void    ServePendingFseqListRebuild (bool Now);  ///< run a requested rebuild once its delay has passed, or at once when Now
     void    GetConfig (JsonObject& json);
