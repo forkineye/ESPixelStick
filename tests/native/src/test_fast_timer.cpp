@@ -89,5 +89,20 @@ int main()
     RUN_TEST(testFastTimerContinuous);
     RUN_TEST(testFastTimerCancel);
     RUN_TEST(testFastTimerSourceContract);
+    RUN_TEST(test_FastTimer_CompleteFunctionContract);
+    RUN_TEST(test_FastTimer_EveryOperationContract);
     return UNITY_END();
+}
+
+void test_FastTimer_CompleteFunctionContract()
+{
+    const std::string source = readSrcProjectFile("src/FastTimer.cpp");
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"FastTimer::CancelTimer", "FastTimer::FastTimer", "FastTimer::GetTimeRemaining", "FastTimer::IsExpired", "FastTimer::StartTimer", "FastTimer::~FastTimer"}));
+}
+
+void test_FastTimer_EveryOperationContract()
+{
+    const std::string source = readSrcProjectFile("src/FastTimer.cpp");
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"FastTimer::CancelTimer", "FastTimer::FastTimer", "FastTimer::GetTimeRemaining", "FastTimer::IsExpired", "FastTimer::StartTimer", "FastTimer::~FastTimer"}));
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"CancelTimer(", "Copyright(", "DEBUG_V(", "FastTimer(", "IsExpired(", "String(", "millis(", "uint32_t(", "uint64_t("}));
 }

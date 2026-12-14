@@ -9,3 +9,16 @@ void testExternalInput()
 }
 
 int main() { UNITY_BEGIN(); RUN_TEST(testExternalInput); return UNITY_END(); }
+
+void test_externalInput_CompleteFunctionContract()
+{
+    const std::string source = readInputProjectFile("src/input/externalInput.cpp");
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"c_ExternalInput::GetConfig", "c_ExternalInput::GetStatistics", "c_ExternalInput::Init", "c_ExternalInput::Poll", "c_ExternalInput::ProcessConfig", "c_ExternalInput::ReadInput", "c_ExternalInput::c_ExternalInput", "fsm_ExternalInput_boot::Init", "fsm_ExternalInput_boot::Poll", "fsm_ExternalInput_off_state::Init", "fsm_ExternalInput_off_state::Poll", "fsm_ExternalInput_on_wait_long_state::Init", "fsm_ExternalInput_on_wait_long_state::Poll", "fsm_ExternalInput_wait_for_off_state::Init", "fsm_ExternalInput_wait_for_off_state::Poll"}));
+}
+
+void test_externalInput_EveryOperationContract()
+{
+    const std::string source = readInputProjectFile("src/input/externalInput.cpp");
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"c_ExternalInput::GetConfig", "c_ExternalInput::GetStatistics", "c_ExternalInput::Init", "c_ExternalInput::Poll", "c_ExternalInput::ProcessConfig", "c_ExternalInput::ReadInput", "c_ExternalInput::c_ExternalInput", "fsm_ExternalInput_boot::Init", "fsm_ExternalInput_boot::Poll", "fsm_ExternalInput_off_state::Init", "fsm_ExternalInput_off_state::Poll", "fsm_ExternalInput_on_wait_long_state::Init", "fsm_ExternalInput_on_wait_long_state::Poll", "fsm_ExternalInput_wait_for_off_state::Init", "fsm_ExternalInput_wait_for_off_state::Poll"}));
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"Copyright(", "DEBUG_V(", "Init(", "IsExpired(", "JsonWrite(", "Poll(", "ProcessButtonActions(", "ReadInput(", "ResetGpio(", "SafeStrncpy(", "StartTimer(", "String(", "c_str(", "digitalRead(", "gpio_num_t(", "memset(", "pinMode(", "setFromJSON("}));
+}

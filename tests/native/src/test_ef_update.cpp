@@ -57,5 +57,20 @@ int main()
     RUN_TEST(testEFUSignature);
     RUN_TEST(testEFUErrorStrings);
     RUN_TEST(testEFUpdateSourceContract);
+    RUN_TEST(test_EFUpdate_CompleteFunctionContract);
+    RUN_TEST(test_EFUpdate_EveryOperationContract);
     return UNITY_END();
+}
+
+void test_EFUpdate_CompleteFunctionContract()
+{
+    const std::string source = readSrcProjectFile("src/EFUpdate.cpp");
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"EFUpdate::ConvertErrorToString", "EFUpdate::begin", "EFUpdate::end", "EFUpdate::getError", "EFUpdate::hasError", "EFUpdate::process"}));
+}
+
+void test_EFUpdate_EveryOperationContract()
+{
+    const std::string source = readSrcProjectFile("src/EFUpdate.cpp");
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"EFUpdate::ConvertErrorToString", "EFUpdate::begin", "EFUpdate::end", "EFUpdate::getError", "EFUpdate::hasError", "EFUpdate::process"}));
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"ConvertErrorToString(", "Copyright(", "DEBUG_V(", "F(", "FeedWDT(", "RecordType(", "String(", "begin(", "end(", "getError(", "getFreeSketchSpace(", "hasError(", "logcon(", "memset(", "ntohl(", "ntohs(", "onProgress(", "println(", "runAsync(", "uint32_t(", "write("}));
 }

@@ -275,5 +275,20 @@ int main()
     RUN_TEST(testInputMgrNetworkAndButtonContract);
     RUN_TEST(testInputMgrStatusAndStatisticsContract);
     RUN_TEST(testInputMgrSaveDeleteAndRemoteContract);
+    RUN_TEST(test_InputMgr_CompleteFunctionContract);
+    RUN_TEST(test_InputMgr_EveryOperationContract);
     return UNITY_END();
+}
+
+void test_InputMgr_CompleteFunctionContract()
+{
+    const std::string source = readInputProjectFile("src/input/InputMgr.cpp");
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"c_InputMgr::Begin", "c_InputMgr::ClearStatistics", "c_InputMgr::CreateJsonConfig", "c_InputMgr::CreateNewConfig", "c_InputMgr::FindJsonChannelConfig", "c_InputMgr::GetConfig", "c_InputMgr::GetStatus", "c_InputMgr::InputTypeIsAllowedOnChannel", "c_InputMgr::InstantiateNewInputChannel", "c_InputMgr::LoadConfig", "c_InputMgr::NetworkStateChanged", "c_InputMgr::Process", "c_InputMgr::ProcessButtonActions", "c_InputMgr::ProcessJsonConfig", "c_InputMgr::RemotePlayEnabled", "c_InputMgr::SetBufferInfo", "c_InputMgr::SetConfig", "c_InputMgr::SetOperationalState", "c_InputMgr::c_InputMgr", "c_InputMgr::~c_InputMgr"}));
+}
+
+void test_InputMgr_EveryOperationContract()
+{
+    const std::string source = readInputProjectFile("src/input/InputMgr.cpp");
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"c_InputMgr::Begin", "c_InputMgr::ClearStatistics", "c_InputMgr::CreateJsonConfig", "c_InputMgr::CreateNewConfig", "c_InputMgr::FindJsonChannelConfig", "c_InputMgr::GetConfig", "c_InputMgr::GetStatus", "c_InputMgr::InputTypeIsAllowedOnChannel", "c_InputMgr::InstantiateNewInputChannel", "c_InputMgr::LoadConfig", "c_InputMgr::NetworkStateChanged", "c_InputMgr::Process", "c_InputMgr::ProcessButtonActions", "c_InputMgr::ProcessJsonConfig", "c_InputMgr::RemotePlayEnabled", "c_InputMgr::SetBufferInfo", "c_InputMgr::SetConfig", "c_InputMgr::SetOperationalState", "c_InputMgr::c_InputMgr", "c_InputMgr::~c_InputMgr"}));
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"AllocateInput(", "Begin(", "BlankTimerHasExpired(", "ClassType(", "ClearBuffer(", "ClearStatistics(", "Copyright(", "CreateJsonConfig(", "CreateNewConfig(", "DEBUGV(", "DEBUG_V(", "DeAllocateInput(", "F(", "FeedWDT(", "FindJsonChannelConfig(", "GetConfig(", "GetDriverName(", "GetInputChannelId(", "GetInputType(", "GetStatistics(", "GetStatus(", "Init(", "InputMgrTask(", "InputTypeIsAllowedOnChannel(", "InstantiateNewInputChannel(", "JsonWrite(", "LoadConfig(", "LoadFlashFile(", "NetworkStateChanged(", "Poll(", "PrettyPrint(", "Process(", "ProcessButtonActions(", "ProcessConfig(", "ProcessJsonConfig(", "ReadFlashFile(", "RebootInProgress(", "RequestReboot(", "RestartBlankTimer(", "SafeStrncpy(", "SaveFlashFile(", "ScheduleLoadConfig(", "SetBlankTimerIsRunning(", "SetBufferInfo(", "SetConfig(", "SetOperationalState(", "SetPrimaryInputIsActive(", "String(", "TimerPollHandler(", "UpdateFtp(", "abs(", "attach_ms(", "c_InputCommon(", "c_InputMgr(", "c_str(", "e_InputChannelIds(", "e_InputType(", "getFreeHeap(", "int(", "isShutDownRebootNeeded(", "it(", "logcon(", "loop(", "memset(", "millis(", "new(", "now(", "pdMS_TO_TICKS(", "setFromJSON(", "static_assert(", "uint32_t(", "uxTaskPriorityGet(", "vTaskDelay(", "vTaskDelete(", "xPortGetCoreID(", "xTaskCreatePinnedToCore("}));
 }

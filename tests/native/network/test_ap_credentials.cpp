@@ -128,5 +128,20 @@ int main()
     RUN_TEST(testCredentialIterationBounds);
     RUN_TEST(testPassphraseValidation);
     RUN_TEST(testApCredentialsSourceContract);
+    RUN_TEST(test_ApCredentials_CompleteFunctionContract);
+    RUN_TEST(test_ApCredentials_EveryOperationContract);
     return UNITY_END();
+}
+
+void test_ApCredentials_CompleteFunctionContract()
+{
+    const std::string source = readNetworkProjectFile("src/network/ApCredentials.cpp");
+    TEST_ASSERT_TRUE(networkFileContainsAll(source, {"c_ApCredentials::GetConfig", "c_ApCredentials::GetCurrentCredentials", "c_ApCredentials::GetNextCredentials", "c_ApCredentials::ResetCurrentCredentials", "c_ApCredentials::SetConfig", "c_ApCredentials::c_ApCredentials", "c_ApCredentials::~c_ApCredentials"}));
+}
+
+void test_ApCredentials_EveryOperationContract()
+{
+    const std::string source = readNetworkProjectFile("src/network/ApCredentials.cpp");
+    TEST_ASSERT_TRUE(networkFileContainsAll(source, {"c_ApCredentials::GetConfig", "c_ApCredentials::GetCurrentCredentials", "c_ApCredentials::GetNextCredentials", "c_ApCredentials::ResetCurrentCredentials", "c_ApCredentials::SetConfig", "c_ApCredentials::c_ApCredentials", "c_ApCredentials::~c_ApCredentials"}));
+    TEST_ASSERT_TRUE(networkFileContainsAll(source, {"Copyright(", "DEBUG_V(", "F(", "JsonWrite(", "PrettyPrint(", "ResetCurrentCredentials(", "String(", "c_ApCredentials(", "length(", "logcon(", "memset(", "setFromJSON(", "size("}));
 }

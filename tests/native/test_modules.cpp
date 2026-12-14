@@ -13,6 +13,8 @@
 #undef assert
 #define assert(condition) TEST_ASSERT_TRUE(condition)
 
+void testEverySourceMethodAndSubcallContract();
+
 namespace
 {
 void testSaferStringConversions()
@@ -59,6 +61,7 @@ int main()
     UNITY_BEGIN();
     RUN_TEST(testSaferStringConversions);
     RUN_TEST(testFseqLittleEndianConversions);
+    RUN_TEST(testEverySourceMethodAndSubcallContract);
     // RUN_TEST(testPixelColorOrderAndGamma);
     // RUN_TEST(testPixelFrameGeneration);
     return UNITY_END();

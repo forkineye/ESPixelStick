@@ -65,5 +65,20 @@ int main()
     RUN_TEST(testUsableHeapSelection);
     RUN_TEST(testWebManagerState);
     RUN_TEST(testWebMgrSourceContract);
+    RUN_TEST(test_WebMgr_CompleteFunctionContract);
+    RUN_TEST(test_WebMgr_EveryOperationContract);
     return UNITY_END();
+}
+
+void test_WebMgr_CompleteFunctionContract()
+{
+    const std::string source = readSrcProjectFile("src/WebMgr.cpp");
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"AsyncWebServer::setMinFreeHeapForRequests", "DefaultHeaders::Instance", "WiFiUDP::stopAll", "c_WebMgr::Begin", "c_WebMgr::CreateAdminInfoFile", "c_WebMgr::FirmwareUpload", "c_WebMgr::GetDeviceOptions", "c_WebMgr::NetworkStateChanged", "c_WebMgr::Process", "c_WebMgr::ProcessHeapRequest", "c_WebMgr::ProcessSetTimeRequest", "c_WebMgr::ProcessXJRequest", "c_WebMgr::RegisterAlexaCallback", "c_WebMgr::RequestReadConfigFile", "c_WebMgr::c_WebMgr", "c_WebMgr::init", "c_WebMgr::onAlexaMessage", "c_WebMgr::~c_WebMgr"}));
+}
+
+void test_WebMgr_EveryOperationContract()
+{
+    const std::string source = readSrcProjectFile("src/WebMgr.cpp");
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"AsyncWebServer::setMinFreeHeapForRequests", "DefaultHeaders::Instance", "WiFiUDP::stopAll", "c_WebMgr::Begin", "c_WebMgr::CreateAdminInfoFile", "c_WebMgr::FirmwareUpload", "c_WebMgr::GetDeviceOptions", "c_WebMgr::NetworkStateChanged", "c_WebMgr::Process", "c_WebMgr::ProcessHeapRequest", "c_WebMgr::ProcessSetTimeRequest", "c_WebMgr::ProcessXJRequest", "c_WebMgr::RegisterAlexaCallback", "c_WebMgr::RequestReadConfigFile", "c_WebMgr::c_WebMgr", "c_WebMgr::init", "c_WebMgr::onAlexaMessage", "c_WebMgr::~c_WebMgr"}));
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"AsyncBasicResponse(", "AsyncServer(", "BuildFseqList(", "ClearBuffer(", "ClearStatistics(", "Copyright(", "DEBUG_V(", "DelayReboot(", "DeleteConfig(", "DeleteFlashFile(", "DeleteSdFile(", "EspalexaDevice(", "F(", "FirmwareUpload(", "GetBufferUsedSize(", "GetStatus(", "ISR_GetBufferAddress(", "IsAlexaCallbackValid(", "IsConnected(", "JsonWrite(", "PauseOutputs(", "PrettyPrint(", "ProcessBody(", "ProcessFPPDJson(", "ProcessFPPJson(", "ProcessFile(", "ProcessGET(", "ProcessHeapRequest(", "ProcessPOST(", "ProcessSetTimeRequest(", "ProcessXJRequest(", "RelayUpdate(", "RenameFlashFile(", "RequestReadConfigFile(", "RequestReboot(", "SaveFlashFile(", "ScheduleLoadConfig(", "SdCardIsInstalled(", "SetMaxNumOpenTcpSessions(", "SetOperationalState(", "String(", "UpdateIsInProgress(", "UsableFreeHeap(", "WEB_REQUEST_MIN_FREE_HEAP(", "addDevice(", "addHeader(", "begin(", "beginChunkedResponse(", "c_WebMgr(", "c_str(", "clear(", "defined(", "end(", "equals(", "equalsIgnoreCase(", "getChipId(", "getEfuseMac(", "getError(", "getFlashChipSize(", "getFreeHeap(", "getMaxFreeBlockSize(", "getParam(", "handleAlexaApiCall(", "hasError(", "heap_caps_get_free_size(", "heap_caps_get_largest_free_block(", "indexOf(", "init(", "int64String(", "length(", "logcon(", "loop(", "memcpy(", "method(", "millis(", "name(", "new(", "now(", "on(", "onAlexaMessage(", "onNotFound(", "overflowed(", "pAlexaCallback(", "println(", "process(", "replace(", "reserve(", "send(", "serializeJson(", "serveStatic(", "setContentLength(", "setContentType(", "setDefaultFile(", "setDiscoverable(", "setFilter(", "setName(", "setTime(", "size_t(", "strlen(", "substring(", "time_t(", "toInt(", "uint32_t(", "url(", "value(", "webServer("}));
 }

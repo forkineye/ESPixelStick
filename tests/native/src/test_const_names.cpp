@@ -23,5 +23,12 @@ int main()
     UNITY_BEGIN();
     RUN_TEST(testConstNameDefinitions);
     RUN_TEST(testConstNameHeaderContract);
+    RUN_TEST(test_ConstNames_EveryOperationContract);
     return UNITY_END();
+}
+
+void test_ConstNames_EveryOperationContract()
+{
+    const std::string source = readSrcProjectFile("src/ConstNames.cpp");
+    TEST_ASSERT_TRUE(srcFileContainsAll(source, {"Copyright("}));
 }

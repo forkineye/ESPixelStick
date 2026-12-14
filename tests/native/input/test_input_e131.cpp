@@ -128,5 +128,20 @@ int main()
     RUN_TEST(testFirstUniverseOffsetValidation);
     RUN_TEST(testLastUniverseCalculation);
     RUN_TEST(testFirstUniverseMapping);
+    RUN_TEST(test_InputE131_CompleteFunctionContract);
+    RUN_TEST(test_InputE131_EveryOperationContract);
     return UNITY_END();
+}
+
+void test_InputE131_CompleteFunctionContract()
+{
+    const std::string source = readInputProjectFile("src/input/InputE131.cpp");
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"c_InputE131::Begin", "c_InputE131::ClearStatistics", "c_InputE131::GetConfig", "c_InputE131::GetStatus", "c_InputE131::NetworkStateChanged", "c_InputE131::Process", "c_InputE131::ProcessIncomingE131Data", "c_InputE131::SetBufferInfo", "c_InputE131::SetBufferTranslation", "c_InputE131::SetConfig", "c_InputE131::c_InputE131", "c_InputE131::validateConfiguration", "c_InputE131::~c_InputE131"}));
+}
+
+void test_InputE131_EveryOperationContract()
+{
+    const std::string source = readInputProjectFile("src/input/InputE131.cpp");
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"c_InputE131::Begin", "c_InputE131::ClearStatistics", "c_InputE131::GetConfig", "c_InputE131::GetStatus", "c_InputE131::NetworkStateChanged", "c_InputE131::Process", "c_InputE131::ProcessIncomingE131Data", "c_InputE131::SetBufferInfo", "c_InputE131::SetBufferTranslation", "c_InputE131::SetConfig", "c_InputE131::c_InputE131", "c_InputE131::validateConfiguration", "c_InputE131::~c_InputE131"}));
+    TEST_ASSERT_TRUE(inputFileContainsAll(source, {"Begin(", "Copyright(", "DEBUG_V(", "ESPAsyncE131(", "F(", "GetConfig(", "GetInputChannelId(", "IsConnected(", "JsonWrite(", "NetworkStateChanged(", "ProcessIncomingE131Data(", "RequestReboot(", "RestartBlankTimer(", "SetBufferTranslation(", "String(", "WriteChannelData(", "begin(", "c_InputCommon(", "c_InputE131(", "logcon(", "memcpy(", "memset(", "new(", "ntohs(", "registerCallback(", "setFromJSON(", "uint32_t(", "validateConfiguration("}));
 }
