@@ -79,6 +79,7 @@ FtpServer   ftpSrv;
 static const uint32_t FileConvertQuietMs = 45000;      ///< how long nothing may be uploading or playing before the reboot that converts waiting files
 static const uint32_t FileConvertInputQuietMs = 5000;  ///< input data newer than this means a show is running
 static const uint32_t FileConvertFtpIdleMs = 600000;   ///< an FTP session without a sign of life for this long no longer holds the reboot off
+static const uint32_t FileConvertUpdateQuietMs = 10000; ///< a firmware update whose last piece is older than this is over, one way or the other
 static const uint32_t FileConvertRebootLoops = 10000;  ///< loop() passes between the reboot request and the reboot, so that DelayReboot() can still hold it off
 static const uint32_t FseqListRebuildDelayMs = 1000;   ///< how long Poll() waits after an FTP change before rebuilding the list
 
@@ -97,8 +98,12 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
 
         case FTP_DISCONNECT:
         {
-            // The library reports uploads and deletes, not renames: look at the card once more.
-            FileMgr.RequestFseqListRebuild ();
+            // The library reports uploads and deletes, not renames: look at the card once more. Only after a real
+            // session: the library also reports a disconnect whenever the server is stopped.
+            if (FileMgr.IsFtpSessionOpen ())
+            {
+                FileMgr.RequestFseqListRebuild ();
+            }
             // A rebuild requested by this session runs now, while the inputs are still paused for the
             // session and the data connection is gone, rather than a second later with the show running.
             FileMgr.ServePendingFseqListRebuild (true);
@@ -114,6 +119,7 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
             // and its buffers are still alive, and the rebuild's file open then runs out of heap on
             // an ESP8266. Poll() does it a second from now, when the transfer has been torn down.
             FileMgr.RequestFseqListRebuild();
+            FileMgr.NoteCardRoomChanged();
             LOG_PORT.println (F ("FTP: Free space change. Rebuilding FSEQ file list"));
             break;
         }
@@ -421,7 +427,7 @@ bool c_FileMgr::IsBusyForFileConversion ()
     Response |= FPPDiscovery.PlayingAfile ();
     Response |= InputMgr.InputDataIsArriving (FileConvertInputQuietMs);
     Response |= ConfigSaveNeeded;
-    Response |= WebMgr.FirmwareUpdateIsInProgress ();
+    Response |= WebMgr.FirmwareUpdateIsArriving (FileConvertUpdateQuietMs);
 
     // xDEBUG_END;
     return Response;
@@ -486,8 +492,9 @@ void c_FileMgr::PollFileConversion ()
         }
 #endif // def SUPPORT_UNZIP
         logcon (Reason);
-        // not at once: a configuration save or an upload that starts in this very pass holds the reboot off
-        RequestReboot (Reason, FileConvertRebootLoops);
+        // Not at once: a configuration save or an upload that starts in this very pass holds the reboot off. The
+        // inputs and outputs stay as they are, so that a show that starts now is seen and holds it off as well.
+        RequestReboot (Reason, FileConvertRebootLoops, true);
     } while (false);
 
     // xDEBUG_END;
@@ -1440,11 +1447,7 @@ void c_FileMgr::DeleteSdFile (const String & FileName)
         c_FseqConverter::ForgetFile(FileName);
 #endif // def SUPPORT_FSEQ_CONVERT
         BuildFseqList(false);
-        if (0 != NumFilesWithoutRoom)
-        {
-            // room was made: the files that had none are worth another try
-            ConvertRebootArmed = true;
-        }
+        NoteCardRoomChanged();
     }
 #endif // def SIMULATE_SD
 
@@ -2242,6 +2245,23 @@ void c_FileMgr::RenameSdFile(const String & OldName, const String & NewName)
 #endif // ndef SIMULATE_SD
     // DEBUG_END;
 } // RenameSdFile
+
+//-----------------------------------------------------------------------------
+/* Room may have been made on the card. Sequences that had none are worth another try, although they are the set the
+   start left waiting: forget that set, so that this and every later list build arm the reboot.
+*/
+void c_FileMgr::NoteCardRoomChanged ()
+{
+    // DEBUG_START;
+
+    if (0 != NumFilesWithoutRoom)
+    {
+        BootConvertSignature = ~ConvertSignature;
+        ConvertRebootArmed   = true;
+    }
+
+    // DEBUG_END;
+} // NoteCardRoomChanged
 
 //-----------------------------------------------------------------------------
 // One file of the set that waits for a reboot. The sum over the set stands for the set, in any order.

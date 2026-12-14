@@ -66,6 +66,8 @@ public:
     void    Poll      ();
     void    SetFtpSessionOpen (bool value) { FtpSessionOpen = value; FtpSessionActivityMs = millis () | 1; }
     void    NoteFtpActivity () { FtpSessionActivityMs = millis () | 1; }
+    bool    IsFtpSessionOpen () { return FtpSessionOpen; }
+    void    NoteCardRoomChanged ();          ///< files left the card: sequences that had no room are worth a reboot
     void    RequestFseqListRebuild () { FseqListRebuildRequestMs = millis () | 1; }   ///< rebuild from Poll() a second from now, outside the caller's context
     void    ServePendingFseqListRebuild (bool Now);  ///< run a requested rebuild once its delay has passed, or at once when Now
     void    GetConfig (JsonObject& json);
@@ -217,7 +219,7 @@ private:
     uint64_t SdCardSize = 0;
     uint32_t MaxSdSpeed = MaxSdTransSpeedMHz;
     bool     FoundZipFile = false;
-    bool     ConvertRebootArmed = false;     ///< the card changed since the start, so a reboot to convert or unzip is worth taking
+    bool     ConvertRebootArmed = false;     ///< files wait that the start did not leave waiting, so a reboot to convert or unzip is worth taking
     bool     FtpSessionOpen = false;
     bool     ConvertRebootRequested = false; ///< the reboot to convert is counting down
 

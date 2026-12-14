@@ -65,7 +65,7 @@ public:
     void GetDriverName        (String & Name) { Name = "InputMgr"; }
     void RestartBlankTimer    (e_InputChannelIds Selector) { LastInputDataMs = millis () | 1; BlankEndTime[int(Selector)].StartTimer(config.BlankDelay * 1000, false); }
     /// True when an input has produced data within the last WithinMs. Unlike the blank timers this also works with a blank delay of 0.
-    bool InputDataIsArriving  (uint32_t WithinMs) { return (0 != LastInputDataMs) && (((millis () | 1) - LastInputDataMs) < WithinMs); }
+    bool InputDataIsArriving  (uint32_t WithinMs) { uint32_t Last = LastInputDataMs; return (0 != Last) && (((millis () | 1) - Last) < WithinMs); }
     bool BlankTimerHasExpired (e_InputChannelIds Selector) { return (BlankEndTime[int(Selector)].IsExpired()); }
     void ProcessButtonActions (c_ExternalInput::InputValue_t value);
     bool RemotePlayEnabled    (void);
