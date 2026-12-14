@@ -66,9 +66,8 @@ static const char FailureRecordTemp[]  = "/fseqconvert.tmp";
 static const char ProgressMarker[]     = "/fseqconvert.run";
 static const char BuildLinePrefix[]    = "build\t";
 static const uint32_t RecordTidyBytes     = 2048; ///< above this size the lines about files that are gone are dropped
-static const uint32_t MaxCardErrorTries   = 3;    ///< starts at which a file is tried again after a card error
-static const uint32_t InterruptedLimit    = 6;    ///< count at which a file whose conversion keeps getting interrupted is given up
-static const uint32_t ResetWeight         = 2;    ///< what a reset by a watchdog or an exception adds to that count: three of them reach the limit
+static const uint32_t InterruptedLimit    = 6;    ///< count at which a file whose conversion keeps failing by card error or reset is given up
+static const uint32_t ResetWeight         = 2;    ///< what a card error, or a reset by a watchdog or an exception, adds to that count: three of them reach the limit
 static const uint32_t PowerCycleWeight    = 1;    ///< what a power cycle or the reset button adds: six of them reach the limit
 static const uint32_t MaxRecordLineLength = 400;  ///< more than any line the converter writes
 static const uint32_t MaxNameLength       = 255;  ///< of a file on the card
@@ -232,12 +231,9 @@ static bool WillTryAgain (int Code, uint32_t Count)
     {
         Response = true;
     }
-    else if (FSEQ_DECODER_IO_ERROR == Code)
+    else if (IsCountedFailure (Code))
     {
-        Response = (Count < MaxCardErrorTries);
-    }
-    else if (FSEQ_CONVERT_INTERRUPTED == Code)
-    {
+        // one count for both, in the same steps
         Response = (Count < InterruptedLimit);
     }
 
@@ -245,7 +241,7 @@ static bool WillTryAgain (int Code, uint32_t Count)
 } // WillTryAgain
 
 //-----------------------------------------------------------------------------
-static void AddFailure (const String & FileName, uint32_t Size, uint32_t Stamp, int Code, uint32_t Weight = 1)
+static void AddFailure (const String & FileName, uint32_t Size, uint32_t Stamp, int Code, uint32_t Weight = ResetWeight)
 {
     RecordLine_t Known;
     uint32_t     Count     = IsCountedFailure (Code) ? Weight : 0;
@@ -925,6 +921,12 @@ bool c_FseqConverter::ConvertFile (const String & FileName)
             MarkerFile.close ();
         }
 
+        // An output left from an earlier start goes first. One that cannot go (see RemoveWorkingFile) ends this try.
+        if (!RemoveWorkingFile (OutputName, FileName))
+        {
+            break;
+        }
+
         ESP_SD.chdir ();
         if (!InputFile.open (FileName.c_str (), O_RDONLY))
         {
@@ -1128,9 +1130,9 @@ bool c_FseqConverter::BeginOutput (uint32_t TotalBytes)
     OutputBytes       = TotalBytes;
     NextProgressBytes = TotalBytes / 10;
     FeedWDT ();
-    // an output left from an earlier start goes first; one that cannot go (see RemoveWorkingFile) ends this try
-    if (RemoveWorkingFile (OutputName, OutputName.substring (0, OutputName.length () - strlen (TempSuffix))) &&
-        OutputFile.open (OutputName.c_str (), O_RDWR | O_CREAT | O_TRUNC))
+    // ConvertFile has removed an output left from an earlier start: what is truncated here can only be our own
+    ESP_SD.chdir ();
+    if (OutputFile.open (OutputName.c_str (), O_RDWR | O_CREAT | O_TRUNC))
     {
         // One piece of the final size: tells now whether the card has the room, and lets the history be read back
         // without walking the cluster chain. A card with the room only in pieces is turned down.
