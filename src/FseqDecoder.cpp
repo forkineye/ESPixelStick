@@ -1258,12 +1258,13 @@ void Convert (State_t & S, c_FseqDecoderIo & io)
     uint32_t newData = dataOff - indexBytes;
     uint64_t raw     = uint64_t (channels) * frames;
     if (raw + newData > 0xFFFFFFFFull) { Fail (FSEQ_DECODER_TOO_LARGE); }
-    if (!io.BeginOutput (newData + uint32_t (raw))) { Fail (FSEQ_DECODER_NO_ROOM); }
-    out.limit = newData + uint32_t (raw);
+    // the tables first: too little memory is then found before the output file is set up
     size_t TableBytes = (ctype == 1) ? sizeof (Zstd_t) : sizeof (InflateTables_t);
     S.tables          = io.Alloc (TableBytes);
     if (!S.tables) { Fail (FSEQ_DECODER_NO_MEMORY); }
     st->allocBytes += uint32_t (TableBytes);
+    if (!io.BeginOutput (newData + uint32_t (raw))) { Fail (FSEQ_DECODER_NO_ROOM); }
+    out.limit = newData + uint32_t (raw);
     // the header without the block index: compression fields cleared, offsets moved up
     uint32_t newVar = (varOff >= 32 + indexBytes) ? varOff - indexBytes : varOff;
     h[4]            = uint8_t (newData);
