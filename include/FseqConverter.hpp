@@ -83,11 +83,12 @@ private:
     };
 
     Work_t   FindWork (String & FileName);
+    void     NoteInterruptedConversion ();
     void     RemoveLeftover (const String & FileName);
     bool     FinishRename (const String & DoneName);
     bool     ConvertFile (const String & FileName);
-    int      ReplaceWithConverted (const String & DoneName, const String & FinalName);
-    void     ReportFailure (const String & FileName, int Code);
+    int      ReplaceWithConverted (const String & DoneName, const String & FinalName, bool CompareDates);
+    void     ReportFailure (const String & FileName, int Code, bool Record);
     void     PrepareRecord ();
     void     KeepWatchdogFed ();
     void     CopyFileTimes ();

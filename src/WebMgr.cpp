@@ -982,6 +982,8 @@ void c_WebMgr::FirmwareUpload (AsyncWebServerRequest* request,
                                uint32_t len,
                                bool final)
 {
+    // a piece of a firmware update: FileMgr holds its reboot to convert files off while they keep coming
+    FirmwareUploadActivityMs = millis () | 1;
     // DEBUG_START;
 
     do // once
