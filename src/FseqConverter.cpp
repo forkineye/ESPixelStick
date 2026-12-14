@@ -41,9 +41,9 @@
 *       deleted or uploaded again.
 *     - a marker that names the file being converted. A marker found at start
 *       means the device was reset during that conversion, which goes on the
-*       record with a count (a power cycle does not count). After a few such
-*       resets the file is not tried again, so one file cannot keep the device
-*       from starting.
+*       record with a count (a power cycle counts half). After three such
+*       resets, or six power cycles, the file is not tried again, so one file
+*       cannot keep the device from starting.
 *
 *   The root directory is walked once per start. Every entry gets one look, so
 *   a file that cannot be removed or renamed is reported and left behind.
@@ -67,7 +67,9 @@ static const char ProgressMarker[]     = "/fseqconvert.run";
 static const char BuildLinePrefix[]    = "build\t";
 static const uint32_t RecordTidyBytes     = 2048; ///< above this size the lines about files that are gone are dropped
 static const uint32_t MaxCardErrorTries   = 3;    ///< starts at which a file is tried again after a card error
-static const uint32_t MaxInterruptedTries = 3;    ///< resets during the conversion of one file before it is given up
+static const uint32_t InterruptedLimit    = 6;    ///< count at which a file whose conversion keeps getting interrupted is given up
+static const uint32_t ResetWeight         = 2;    ///< what a reset by a watchdog or an exception adds to that count: three of them reach the limit
+static const uint32_t PowerCycleWeight    = 1;    ///< what a power cycle or the reset button adds: six of them reach the limit
 static const uint32_t MaxRecordLineLength = 400;  ///< more than any line the converter writes
 static const uint32_t MaxNameLength       = 255;  ///< of a file on the card
 
@@ -236,24 +238,24 @@ static bool WillTryAgain (int Code, uint32_t Count)
     }
     else if (FSEQ_CONVERT_INTERRUPTED == Code)
     {
-        Response = (Count < MaxInterruptedTries);
+        Response = (Count < InterruptedLimit);
     }
 
     return Response;
 } // WillTryAgain
 
 //-----------------------------------------------------------------------------
-static void AddFailure (const String & FileName, uint32_t Size, uint32_t Stamp, int Code)
+static void AddFailure (const String & FileName, uint32_t Size, uint32_t Stamp, int Code, uint32_t Weight = 1)
 {
     RecordLine_t Known;
-    uint32_t     Count     = IsCountedFailure (Code) ? 1 : 0;
+    uint32_t     Count     = IsCountedFailure (Code) ? Weight : 0;
     bool         WriteLine = true;
 
     if (FindFailure (FileName, Size, Stamp, Known))
     {
         // The count of the card errors and resets of a file is carried along whatever else happens to it in
         // between. A file that fails again in a way that is not counted is on record already.
-        Count     = Known.Count + (IsCountedFailure (Code) ? 1 : 0);
+        Count     = Known.Count + (IsCountedFailure (Code) ? Weight : 0);
         WriteLine = IsCountedFailure (Code) || (Known.Code != Code);
     }
 
@@ -422,7 +424,9 @@ void c_FseqConverter::PrepareRecord ()
 //-----------------------------------------------------------------------------
 /* A marker that is still there names the file whose conversion the last start did not get to finish. A reset by a
    watchdog or an exception is the file's doing as far as anybody can tell, and is counted on the record, where no
-   other file can touch the count. Power that went away, or the reset button, says nothing about the file.
+   other file can touch the count. Power that went away, or the reset button, is most likely somebody who did not
+   wait, but it is also how a supply that dips during card writes shows, and the only way out of a conversion that
+   hangs: it counts as well, at half the weight.
 */
 void c_FseqConverter::NoteInterruptedConversion ()
 {
@@ -449,10 +453,10 @@ void c_FseqConverter::NoteInterruptedConversion ()
         bool               PowerCycle = (ESP_RST_POWERON == Reason) || (ESP_RST_EXT == Reason);
 #endif // def ARDUINO_ARCH_ESP8266
 
-        if (HaveMarker && !PowerCycle)
+        if (HaveMarker)
         {
             logcon (String (CN_stars) + F ("The device was reset while converting '") + Marker.Name + "'" + CN_stars);
-            AddFailure (Marker.Name, Marker.Size, Marker.Stamp, FSEQ_CONVERT_INTERRUPTED);
+            AddFailure (Marker.Name, Marker.Size, Marker.Stamp, FSEQ_CONVERT_INTERRUPTED, PowerCycle ? PowerCycleWeight : ResetWeight);
         }
     }
 
@@ -580,47 +584,67 @@ void c_FseqConverter::RemoveLeftover (const String & FileName)
 {
     // DEBUG_START;
 
-    // A reset inside the rename that marks an output complete leaves it under both names, and the next rename can
-    // leave it under the final name as well. Removing this name would then free the data of the other.
-    String FinalName = FileName.substring (0, FileName.length () - strlen (TempSuffix));
-    String DoneName  = FinalName + DoneSuffix;
-    FsFile Leftover;
-    FsFile Other;
+    logcon (String (F ("Removing the interrupted conversion '")) + FileName + "'");
+    RemoveWorkingFile (FileName, FileName.substring (0, FileName.length () - strlen (TempSuffix)));
+
+    // DEBUG_END;
+} // RemoveLeftover
+
+//-----------------------------------------------------------------------------
+/* Remove one of the working files of a sequence, or the sequence itself. True when the name is gone afterward.
+   A reset inside a rename leaves one file under two of the three names (output, complete output, sequence).
+   Removing one of them would free the data of the other, so a name that shares its data is left alone, whoever
+   asks.
+*/
+bool c_FseqConverter::RemoveWorkingFile (const String & FileName, const String & FinalName)
+{
+    // DEBUG_START;
+
+    bool   Response = false;
     bool   SameData = false;
+    bool   Exists   = false;
+    FsFile File;
+    FsFile Other;
+
     ESP_SD.chdir ();
-    if (Leftover.open (FileName.c_str (), O_RDONLY))
+    if (File.open (FileName.c_str (), O_RDONLY))
     {
-        if (0 != Leftover.fileSize ())
+        Exists = true;
+        if (0 != File.fileSize ())
         {
-            if (Other.open (DoneName.c_str (), O_RDONLY))
+            const String Names[3] = {FinalName, FinalName + TempSuffix, FinalName + DoneSuffix};
+            for (const String & OtherName : Names)
             {
-                SameData = (Other.firstSector () == Leftover.firstSector ());
-                Other.close ();
-            }
-            if (!SameData && Other.open (FinalName.c_str (), O_RDONLY))
-            {
-                SameData = (Other.firstSector () == Leftover.firstSector ());
-                Other.close ();
+                if (!SameData && !OtherName.equalsIgnoreCase (FileName) && Other.open (OtherName.c_str (), O_RDONLY))
+                {
+                    SameData = (0 != Other.fileSize ()) && (Other.firstSector () == File.firstSector ());
+                    Other.close ();
+                }
             }
         }
-        Leftover.close ();
+        File.close ();
     }
 
     if (SameData)
     {
-        logcon (String (CN_stars) + "'" + FileName + F ("' is a second name for a converted sequence and is left alone. Copy the sequence off the card and delete both names.") + CN_stars);
+        logcon (String (CN_stars) + "'" + FileName + F ("' is a second name for a file that is on the card under another name, and is left alone. Copy the sequence off the card and delete both names.") + CN_stars);
+    }
+    else if (!Exists)
+    {
+        Response = true;
     }
     else
     {
-        logcon (String (F ("Removing the interrupted conversion '")) + FileName + "'");
-        if (!ESP_SD.remove (FileName.c_str ()))
+        Response = ESP_SD.remove (FileName.c_str ());
+        if (!Response)
         {
             logcon (String (CN_stars) + F ("Could not remove '") + FileName + "'" + CN_stars);
         }
     }
 
     // DEBUG_END;
-} // RemoveLeftover
+    return Response;
+} // RemoveWorkingFile
 
 //-----------------------------------------------------------------------------
 bool c_FseqConverter::FinishRename (const String & DoneName)
@@ -690,10 +714,7 @@ int c_FseqConverter::ReplaceWithConverted (const String & DoneName, const String
                 // is the newer one
                 logcon (String (F ("Keeping '")) + FinalName + F ("' and removing the older conversion."));
                 Response = FSEQ_DECODER_OK;
-                if (!ESP_SD.remove (DoneName.c_str ()))
-                {
-                    logcon (String (CN_stars) + F ("Could not remove '") + DoneName + "'" + CN_stars);
-                }
+                RemoveWorkingFile (DoneName, FinalName);
                 TargetRemains = false;
                 break;
             }
@@ -704,7 +725,7 @@ int c_FseqConverter::ReplaceWithConverted (const String & DoneName, const String
                 break;
             }
 
-            if (!ESP_SD.remove (FinalName.c_str ()))
+            if (!RemoveWorkingFile (FinalName, FinalName))
             {
                 break;
             }
@@ -723,7 +744,7 @@ int c_FseqConverter::ReplaceWithConverted (const String & DoneName, const String
     if (TargetRemains)
     {
         // the compressed file stays, so the output has no use
-        ESP_SD.remove (DoneName.c_str ());
+        RemoveWorkingFile (DoneName, FinalName);
     }
 
     // DEBUG_END;
@@ -945,8 +966,7 @@ bool c_FseqConverter::ConvertFile (const String & FileName)
 
         // complete: mark it so, then let it take the place of the compressed file
         String DoneName = FileName + DoneSuffix;
-        ESP_SD.remove (DoneName.c_str ());
-        if (!ESP_SD.rename (OutputName.c_str (), DoneName.c_str ()))
+        if (!RemoveWorkingFile (DoneName, FileName) || !ESP_SD.rename (OutputName.c_str (), DoneName.c_str ()))
         {
             Result = FSEQ_DECODER_IO_ERROR;
             break;
@@ -972,7 +992,7 @@ bool c_FseqConverter::ConvertFile (const String & FileName)
         {
             OutputFile.close ();
         }
-        ESP_SD.remove (OutputName.c_str ());
+        RemoveWorkingFile (OutputName, FileName);
         ReportFailure (FileName, Result, true);
     }
 
@@ -1108,9 +1128,9 @@ bool c_FseqConverter::BeginOutput (uint32_t TotalBytes)
     OutputBytes       = TotalBytes;
     NextProgressBytes = TotalBytes / 10;
     FeedWDT ();
-    ESP_SD.chdir ();
-    ESP_SD.remove (OutputName.c_str ());
-    if (OutputFile.open (OutputName.c_str (), O_RDWR | O_CREAT | O_TRUNC))
+    // an output left from an earlier start goes first; one that cannot go (see RemoveWorkingFile) ends this try
+    if (RemoveWorkingFile (OutputName, OutputName.substring (0, OutputName.length () - strlen (TempSuffix))) &&
+        OutputFile.open (OutputName.c_str (), O_RDWR | O_CREAT | O_TRUNC))
     {
         // One piece of the final size: tells now whether the card has the room, and lets the history be read back
         // without walking the cluster chain. A card with the room only in pieces is turned down.

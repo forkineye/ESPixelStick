@@ -85,6 +85,7 @@ private:
     Work_t   FindWork (String & FileName);
     void     NoteInterruptedConversion ();
     void     RemoveLeftover (const String & FileName);
+    bool     RemoveWorkingFile (const String & FileName, const String & FinalName);
     bool     FinishRename (const String & DoneName);
     bool     ConvertFile (const String & FileName);
     int      ReplaceWithConverted (const String & DoneName, const String & FinalName, bool CompareDates);
