@@ -1701,6 +1701,44 @@ uint64_t c_FileMgr::WriteSdFile (const FileId& FileHandle, byte* FileData, uint6
 
 //-----------------------------------------------------------------------------
 /*
+    Sequential write for large files (unzip): no delay and no flush per call.
+    WriteSdFile() waits 2 x 10 ms and flushes after every call, which rewrites
+    the directory entry and the allocation table each time. With a few KB per
+    call that brought the unzip of a 2.7 MB sequence down to about 10 minutes.
+    The data reaches the card when the file is closed (CloseSdFile).
+*/
+uint64_t c_FileMgr::WriteSdFileStream (const FileId& FileHandle, byte* FileData, uint64_t NumBytesToWrite)
+{
+    uint64_t NumBytesWritten = 0;
+    do // once
+    {
+        int FileListIndex;
+        if (-1 == (FileListIndex = FileListFindSdFileHandle (FileHandle)))
+        {
+            logcon (String (F ("WriteSdFileStream::ERROR::Invalid File Handle: ")) + String (FileHandle));
+            break;
+        }
+
+        FeedWDT();
+        LockSd();
+        NumBytesWritten = FileList[FileListIndex].fsFile.write((uint8_t*)FileData, NumBytesToWrite);
+        UnLockSd();
+        FeedWDT();
+
+        if(NumBytesWritten != NumBytesToWrite)
+        {
+            logcon(String(F("ERROR: SD Write failed. Tried writting ")) + String(NumBytesToWrite) + F(" bytes. Actually wrote ") + String(NumBytesWritten) + F(" bytes."));
+            NumBytesWritten = 0;
+            break;
+        }
+    } while(false);
+
+    return NumBytesWritten;
+
+} // WriteSdFileStream
+
+//-----------------------------------------------------------------------------
+/*
     Specialized function that buffers data until the buffer is
     full and then writes out the buffer as a single operation.
 */
