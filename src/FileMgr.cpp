@@ -2416,9 +2416,16 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
             BootConvertSignature = ConvertSignature;
             ConvertRebootArmed   = false;
         }
+        else if (ConvertSignature != BootConvertSignature)
+        {
+            // The set changed. It may change back (the waiting file deleted and uploaded again), which is a
+            // change all the same: from here on, no set is the one the start left.
+            BootConvertSignature = ~ConvertSignature;
+            ConvertRebootArmed   = true;
+        }
         else
         {
-            ConvertRebootArmed = (ConvertSignature != BootConvertSignature);
+            ConvertRebootArmed = false;
         }
     } while(false);
 
