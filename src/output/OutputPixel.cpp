@@ -28,12 +28,11 @@ c_OutputPixel::c_OutputPixel (OM_OutputPortDefinition_t & OutputPortDefinition,
 {
     // DEBUG_START;
 
+    SafeStrncpy(color_order, String(F("rgb")).c_str(), sizeof(color_order));
     updateGammaTable ();
     updateColorOrderOffsets ();
 
     FrameStateFuncPtr = &c_OutputPixel::ISR_FrameDone;
-
-    SafeStrncpy(color_order, String(F("rgb")).c_str(), sizeof(color_order));
 
     // DEBUG_END;
 } // c_OutputPixel
@@ -188,6 +187,8 @@ bool c_OutputPixel::SetConfig (ArduinoJson::JsonObject& jsonConfig)
     setFromJSON (PixelGroupSize,          jsonConfig, CN_group_size);
     // setFromJSON (PixelGroups,             jsonConfig, CN_groups);
     // handle config sources that do not keep this aligned
+    PixelGroupSize = (2 > PixelGroupSize) ? 1 : PixelGroupSize;
+    
     PixelGroups = pixel_count / PixelGroupSize;
     setFromJSON (zig_size,                jsonConfig, CN_zig_size);
     setFromJSON (gamma,                   jsonConfig, CN_gamma);
@@ -203,8 +204,8 @@ bool c_OutputPixel::SetConfig (ArduinoJson::JsonObject& jsonConfig)
 
     bool response = validate ();
 
-    // AdjustedBrightness = map (brightness, 0, 100, 0, 256);
-    AdjustedBrightness = map (brightness, 0, 100, 0, 204);
+    // AdjustedBrightness = map (brightness, 0, 100, 1, 256);
+    AdjustedBrightness = map (brightness, 0, 100, 1, 204);
     GECEBrightness = GECE_SET_BRIGHTNESS(map(brightness, 0, 100, 0, 204));
     // DEBUG_V (String ("brightness: ") + String (brightness));
     // DEBUG_V (String ("AdjustedBrightness: ") + String (AdjustedBrightness));
