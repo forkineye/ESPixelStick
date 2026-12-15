@@ -676,10 +676,20 @@ function SendAllConfigFilesToServer()
 {
     // console.debug("SendAllConfigFilesToServer");
 
-    ConfigWaitMessageStart(3);
+    // Output_Config / Input_Config stay null until the page has received them (for example when the
+    // network settings are saved right after connecting to the AP). Sending them then would replace the
+    // files on the device with {"output_config":null} / {"input_config":null}: only send what was loaded.
+    let FileCount = 1 + ((null !== Output_Config) ? 1 : 0) + ((null !== Input_Config) ? 1 : 0);
+    ConfigWaitMessageStart(FileCount);
     SendConfigFileToServer("config", JSON.stringify({'system': System_Config}));
-    SendConfigFileToServer("output_config", JSON.stringify({'output_config': Output_Config}));
-    SendConfigFileToServer("input_config", JSON.stringify({'input_config': Input_Config}));
+    if (null !== Output_Config)
+    {
+        SendConfigFileToServer("output_config", JSON.stringify({'output_config': Output_Config}));
+    }
+    if (null !== Input_Config)
+    {
+        SendConfigFileToServer("input_config", JSON.stringify({'input_config': Input_Config}));
+    }
 
 } // SendAllConfigFilesToServer
 

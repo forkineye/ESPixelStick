@@ -1,0 +1,117 @@
+22:35:38.578 > ets Jul 29 2019 12:21:46
+22:35:38.580 > 
+22:35:38.580 > rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+22:35:38.585 > configsip: 0, SPIWP:0xee
+22:35:38.588 > clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+22:35:38.594 > mode:DIO, clock div:2
+22:35:38.597 > load:0x3fff0030,len:1184
+22:35:38.651 > load:0x40078000,len:13232
+22:35:38.716 > load:0x40080400,len:3028
+22:35:38.716 >   #0  0x40080400 in _init at ??:?
+22:35:38.716 > 
+22:35:38.716 > entry 0x400805e4
+22:35:38.716 >   #0  0x400805e4 in fsm_PlayFile_state_PlayingFile::Poll() at src/input/InputFPPRemotePlayFileFsm.cpp:267
+22:35:38.716 > 
+22:35:39.166 > E (596) esp_core_dump_flash: No core dum����ѥѥ���found!
+22:35:39.184 > E (596) esp_core_dump_flash: No core dump partition found!
+22:35:39.203 > 
+22:35:39.206 > [   ESP] ESPixelStick v4.x-dev (Dec 13 2026 - 22:33:54, commit 3186d27e-dirty) on esp32 foo
+22:35:39.213 > [   ESP] ESP_IDF_VERSION:v4.4.7-dirty
+22:35:39.217 > [   ESP] CPU Frequency: 240MHz
+22:35:39.219 > [   ESP] APB Frequency: 80MHz
+22:35:39.491 > [FileMgr] Flash file system initialized. Used = 294912 out of 327680
+22:35:39.497 > [FileMgr] Listing directory: /
+22:35:39.520 > [FileMgr] 'UpdRecipe.json': 	'784'
+22:35:39.533 > [FileMgr] 'admininfo.json': 	'184'
+22:35:39.540 > [FileMgr] 'config.json': 	'929'
+22:35:39.557 > [FileMgr] 'flashTool.SysCfg': 	'704'
+22:35:39.570 > [FileMgr] 'fseqfilelist.json': 	'1728'
+22:35:39.584 > [FileMgr] 'input_config.json': 	'2093'
+22:35:39.600 > [FileMgr] 'output_config.json': 	'16489'
+22:35:39.616 > [FileMgr] Listing directory: //www
+22:35:39.651 > [FileMgr] 'PixelCommon.html.gz': 	'2362'
+22:35:39.684 > [FileMgr] 'alexa.html.gz': 	'146'
+22:35:39.705 > [FileMgr] 'apa102.html.gz': 	'125'
+22:35:39.738 > [FileMgr] 'artnet.html.gz': 	'385'
+22:35:39.767 > [FileMgr] 'ddp.html.gz': 	'144'
+22:35:39.810 > [FileMgr] 'disabled.html.gz': 	'49'
+22:35:39.834 > [FileMgr] 'dmx.html.gz': 	'458'
+22:35:39.855 > [FileMgr] 'e1_31.html.gz': 	'462'
+22:35:39.888 > [FileMgr] 'effects.html.gz': 	'1082'
+22:35:39.916 > [FileMgr] 'favicon.ico': 	'6450'
+22:35:39.939 > [FileMgr] 'firegod.html.gz': 	'515'
+22:35:39.969 > [FileMgr] 'fpp_remote.html.gz': 	'428'
+22:35:39.989 > [FileMgr] 'gece.html.gz': 	'503'
+22:35:40.022 > [FileMgr] 'grinch.html.gz': 	'377'
+22:35:40.039 > [FileMgr] 'gs8208.html.gz': 	'126'
+22:35:40.070 > [FileMgr] 'index.html.gz': 	'5980'
+22:35:40.117 > [FileMgr] 'mqtt.html.gz': 	'682'
+22:35:40.138 > [FileMgr] 'relay.html.gz': 	'412'
+22:35:40.156 > [FileMgr] 'renard.html.gz': 	'532'
+22:35:40.185 > [FileMgr] 'serial.html.gz': 	'627'
+22:35:40.202 > [FileMgr] 'servo_pca9685.html.gz': 	'523'
+22:35:40.223 > [FileMgr] 'tls3001.html.gz': 	'126'
+22:35:40.250 > [FileMgr] 'tm1814.html.gz': 	'126'
+22:35:40.273 > [FileMgr] 'ucs1903.html.gz': 	'127'
+22:35:40.290 > [FileMgr] 'ucs8903.html.gz': 	'127'
+22:35:40.320 > [FileMgr] 'ws2801.html.gz': 	'126'
+22:35:40.350 > [FileMgr] 'ws2811.html.gz': 	'126'
+22:35:40.351 > [FileMgr] Listing directory: //www/css
+22:35:40.400 > [FileMgr] 'bootstrap.css.gz': 	'10514'
+22:35:40.422 > [FileMgr] 'dropzone.css.gz': 	'1578'
+22:35:40.455 > [FileMgr] 'style.css.gz': 	'1928'
+22:35:40.455 > [FileMgr] Listing directory: //www/js
+22:35:40.518 > [FileMgr] 'FileSaver.js.gz': 	'1227'
+22:35:40.550 > [FileMgr] 'bootstrap.js.gz': 	'3403'
+22:35:40.585 > [FileMgr] 'dropzone.js.gz': 	'13695'
+22:35:40.617 > [FileMgr] 'jqColorPicker.js.gz': 	'4914'
+22:35:40.651 > [FileMgr] 'jquery-3.7.1.js.gz': 	'30265'
+22:35:40.685 > [FileMgr] 'jquery.cookie.js.gz': 	'677'
+22:35:40.717 > [FileMgr] 'loader.js.gz': 	'525'
+22:35:40.751 > [FileMgr] 'script.js.gz': 	'11760'
+22:35:40.783 > [FileMgr] Configuration File: '/config.json' loaded.
+22:35:40.805 > [FileMgr] Set SD speed to 25Mhz
+22:35:40.817 > [FileMgr] SD Card Size: 16705429916 Bytes
+22:35:40.850 > [FileMgr] SD File: 'Underneath the Tree.fseq'   14062576
+22:35:40.850 > [FileMgr] SD File: '01 The Steamroller [Fresh Aire 8].fseq'   18111534
+22:35:40.868 > [FileMgr] SD File: '02.TSO_ChristmasCannon.fseq'   13233035
+22:35:40.874 > [FileMgr] SD File: '03.God Rest Ye Merry Gentlement.fseq'   10694291
+22:35:40.881 > [FileMgr] SD File: '04 - Ghostbusters.fseq'   16647934
+22:35:40.888 > [FileMgr] SD File: '04.Good King Joy.fseq'   11722573
+22:35:40.894 > [FileMgr] SD File: '05.I Saw Three Ships.fseq'   5186457
+22:35:40.906 > [FileMgr] SD File: '07.Christmass Eve Sarajevo.fseq'   13388583
+22:35:40.912 > [FileMgr] SD File: 'calibration.fseq'   691340
+22:35:40.918 > [FileMgr] SD File: 'ChickenBanana.fseq'   2217379
+22:35:40.923 > [FileMgr] SD File: 'DrumLineLittleDrummerBoy.fseq'   17409973
+22:35:40.937 > [FileMgr] SD File: 'FrostyTheSnowman.fseq'   12213383
+22:35:40.941 > [FileMgr] SD File: 'Joke1.fseq'   703450
+22:35:40.948 > [FileMgr] SD File: 'Message.fseq'   432124
+22:35:40.953 > [FileMgr] SD File: 'MonsterMash.fseq'   12330900
+22:35:40.957 > [FileMgr] SD File: 'Nutrocker.fseq'   17069550
+22:35:40.963 > [FileMgr] SD File: 'PeaceOnEarthLittleDrummerBoy.fseq'   10922417
+22:35:40.974 > [FileMgr] SD File: 'PlayDates.fseq'   4147772
+22:35:40.979 > [FileMgr] SD File: 'Santa Claus Is Comin to Town.fseq'   10191385
+22:35:40.986 > [FileMgr] SD File: 'Thanksgiving.fseq'   4147772
+22:35:40.992 > [FileMgr] SD File: 'Thriller.fseq'   21598630
+22:35:40.997 > [FileMgr] SD File: 'TSO - What Is Christmas.fseq'   11831452
+22:35:41.001 > [FileMgr] SD File: 'TSO - Wizards In Winter (Instrumental).fseq'   12565963
+22:35:41.234 > [FileMgr] FSEQ file list: 23 files in 411 ms
+22:35:41.294 > [FileMgr] Configuration File: '/input_config.json' loaded.
+22:35:42.416 > [FileMgr] Configuration File: '/output_config.json' loaded.
+22:35:42.661 > [FileMgr] ERROR: Cannot find 'wificonfig.json' for reading. File does not exist.
+22:35:42.666 > [FileMgr] SD file: 'wificonfig.json' not found.
+22:35:42.702 > [FileMgr] Configuration File: '/admininfo.json' saved 184 bytes.
+22:35:42.846 > [FileMgr] Configuration File: '/config.json' saved 929 bytes.
+22:35:43.671 > [WiFiDrv] WiFi Entering State: Connecting Using Config Credentials
+22:35:43.675 > [WiFiDrv] Using DHCP
+22:35:43.765 > [WiFiDrv] Connecting to 'MaRtInG' as ESPixelStick
+22:35:46.419 > [WiFiDrv] WiFi Entering State: Connected To AP
+22:35:46.431 > [WiFiDrv] Connected with IP: 192.168.10.216
+22:35:46.448 > [WebMgr] Web server listening on port 80
+22:35:46.452 > [FileMgr] Starting FTP server.
+22:35:46.456 > [  FPPD] FPPDiscovery subscribed to discovery messages on port:32320
+22:35:46.470 > [  FPPD] FPPDiscovery subscribed to multicast messages on 239.70.80.80:32320
+22:35:52.767 > [EthDrv] Entering State: Powering Up
+22:35:54.766 > [EthDrv] Entering State: Connecting
+22:35:54.782 > [EthDrv] ETH IP Before Start: 0.0.0.0
+22:35:58.813 > [EthDrv] Ethernet Connecting as ESPixelStick
