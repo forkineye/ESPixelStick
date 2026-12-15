@@ -1221,19 +1221,21 @@ void c_OutputMgr::LoadConfig ()
     bool ConfigIsValid = false;
     if (!FileMgr.LoadFlashFile(ConfigFileName, [this, &ConfigIsValid](JsonDocument &JsonConfigDoc)
         {
-            if (!JsonConfigDoc[(char*)CN_output_config].is<JsonObject> ())
+            if (JsonConfigDoc[(char*)CN_output_config].is<JsonObject> ())
+            {
+                ConfigIsValid = true;
+                // PrettyPrint(JsonConfigDoc, "OM Load Config");
+
+                // DEBUG_V ();
+                // PrettyPrint(JsonConfig, "OM Load Config");
+                // DEBUG_V ();
+                this->ProcessJsonConfig(JsonConfigDoc);
+                // DEBUG_V ();
+            }
+            else
             {
                 logcon (String (F ("Output config file holds no settings. Ignoring it.")));
-                return;
             }
-            ConfigIsValid = true;
-            // PrettyPrint(JsonConfigDoc, "OM Load Config");
-
-            // DEBUG_V ();
-            // PrettyPrint(JsonConfig, "OM Load Config");
-            // DEBUG_V ();
-            this->ProcessJsonConfig(JsonConfigDoc);
-            // DEBUG_V ();
         }) || !ConfigIsValid)
     {
         if (IsBooting)
