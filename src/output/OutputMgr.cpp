@@ -1243,7 +1243,7 @@ void c_OutputMgr::LoadConfig ()
     // A file holding {"output_config":null} (written by the web UI before it had loaded this config)
     // parses fine but carries no settings: treat it like a missing file so the defaults are recreated.
     bool ConfigIsValid = false;
-    if (!FileMgr.LoadFlashFile (ConfigFileName, [this, &ConfigIsValid](JsonDocument &JsonConfigDoc)
+    if (!FileMgr.LoadFlashFile (ConfigFileName, [this, &ConfigIsValid] (JsonDocument &JsonConfigDoc)
         {
             if (JsonConfigDoc[(char*)CN_output_config].is<JsonObject> ())
             {
