@@ -691,14 +691,25 @@ void c_InputMgr::LoadConfig ()
     ConfigLoadNeeded = NO_CONFIG_NEEDED;
     configInProgress = true;
     // try to load and process the config file
-    if (!FileMgr.LoadFlashFile (ConfigFileName, [this](JsonDocument & JsonConfigDoc)
+    // A file holding {"input_config":null} (written by the web UI before it had loaded this config)
+    // parses fine but carries no settings: treat it like a missing file so the defaults are recreated.
+    bool ConfigIsValid = false;
+    if (!FileMgr.LoadFlashFile (ConfigFileName, [this, &ConfigIsValid](JsonDocument & JsonConfigDoc)
         {
-            // DEBUG_V ("");
-            JsonObject JsonConfig = JsonConfigDoc.as<JsonObject> ();
-            // DEBUG_V ("");
-            this->ProcessJsonConfig (JsonConfig);
-            // DEBUG_V ("");
-        }))
+            if (JsonConfigDoc[(char*)CN_input_config].is<JsonObject> ())
+            {
+                ConfigIsValid = true;
+                // DEBUG_V ("");
+                JsonObject JsonConfig = JsonConfigDoc.as<JsonObject> ();
+                // DEBUG_V ("");
+                this->ProcessJsonConfig (JsonConfig);
+                // DEBUG_V ("");
+            }
+            else
+            {
+                logcon (String (F ("Input config file holds no settings. Ignoring it.")));
+            }
+        }) || !ConfigIsValid)
     {
         if (IsBooting)
         {
