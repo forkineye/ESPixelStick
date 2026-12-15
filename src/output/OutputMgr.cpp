@@ -1216,8 +1216,17 @@ void c_OutputMgr::LoadConfig ()
     ConfigInProgress = true;
 
     // try to load and process the config file
-    if (!FileMgr.LoadFlashFile(ConfigFileName, [this](JsonDocument &JsonConfigDoc)
+    // A file holding {"output_config":null} (written by the web UI before it had loaded this config)
+    // parses fine but carries no settings: treat it like a missing file so the defaults are recreated.
+    bool ConfigIsValid = false;
+    if (!FileMgr.LoadFlashFile(ConfigFileName, [this, &ConfigIsValid](JsonDocument &JsonConfigDoc)
         {
+            if (!JsonConfigDoc[(char*)CN_output_config].is<JsonObject> ())
+            {
+                logcon (String (F ("Output config file holds no settings. Ignoring it.")));
+                return;
+            }
+            ConfigIsValid = true;
             // PrettyPrint(JsonConfigDoc, "OM Load Config");
 
             // DEBUG_V ();
@@ -1225,7 +1234,7 @@ void c_OutputMgr::LoadConfig ()
             // DEBUG_V ();
             this->ProcessJsonConfig(JsonConfigDoc);
             // DEBUG_V ();
-        }))
+        }) || !ConfigIsValid)
     {
         if (IsBooting)
         {
