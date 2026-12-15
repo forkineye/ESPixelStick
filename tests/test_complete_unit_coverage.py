@@ -14,7 +14,7 @@ METHOD_PATTERN = re.compile(
 
 
 class CompleteUnitCoverageGuard(unittest.TestCase):
-    def test_more_than_90_percent_of_source_methods_are_tested(self):
+    def test_all_source_methods_are_tested(self):
         test_text = "\n".join(
             path.read_text(encoding="utf-8")
             for path in TEST_TEXT_ROOT.rglob("*.cpp")
@@ -45,9 +45,9 @@ class CompleteUnitCoverageGuard(unittest.TestCase):
             else 100.0
         )
 
-        self.assertGreaterEqual(
+        self.assertEqual(
             percentage,
-            90.0,
+            100.0,
             (
                 f"Only {percentage:.1f}% of source methods are represented "
                 f"by tests ({len(represented)}/{len(all_methods)}). "
@@ -82,9 +82,9 @@ class CompleteUnitCoverageGuard(unittest.TestCase):
             if subcalls
             else 100.0
         )
-        self.assertGreaterEqual(
+        self.assertEqual(
             subcall_percentage,
-            90.0,
+            100.0,
             (
                 f"Only {subcall_percentage:.1f}% of direct subcalls are "
                 f"represented ({len(represented_subcalls)}/{len(subcalls)})."
@@ -100,6 +100,16 @@ class CompleteUnitCoverageGuard(unittest.TestCase):
         self.assertIn("requestReboot", mock_text)
         self.assertIn("MockBuffer", mock_text)
         self.assertIn("MockJson", mock_text)
+        self.assertIn("CallRecord", mock_text)
+        self.assertIn("recordCall", mock_text)
+
+    def test_mock_call_parameters_and_structures(self):
+        mock_file = TEST_TEXT_ROOT / "mocks" / "mock_framework.hpp"
+        mock_text = mock_file.read_text(encoding="utf-8")
+        self.assertIn("arguments", mock_text)
+        self.assertIn("function", mock_text)
+        self.assertIn("MockJson", mock_text)
+        self.assertIn("MockBuffer", mock_text)
 
     def test_service_sources_have_test_files(self):
         service_dir = SOURCE_ROOT / "service"
