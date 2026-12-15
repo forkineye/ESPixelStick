@@ -92,7 +92,12 @@ void c_InputFPPRemotePlayFile::Sync (String & FileName, float SecondsElapsed)
     if(!InputIsPaused())
     {
         SyncControl.SyncCount++;
-        UpdateElapsedPlayTimeMS ();
+        // only while a sequence is open: before that the last poll time is still zero and the update would
+        // put the whole uptime into the elapsed time that the status reports
+        if (c_FileMgr::INVALID_FILE_HANDLE != FileControl[CurrentFile].FileHandleForFileBeingPlayed)
+        {
+            UpdateElapsedPlayTimeMS ();
+        }
         if (pCurrentFsmState->Sync (FileName, SecondsElapsed))
         {
             SyncControl.SyncAdjustmentCount++;

@@ -1262,7 +1262,8 @@ void c_FPPDiscovery::GetStatusJSON (JsonObject & JsonData, bool adv)
     JsonWrite(JsonData, F ("fppd"),           F ("running"));
     JsonWrite(JsonData, F ("current_song"),   emptyString);
 
-    if (false == PlayingFile())
+    // a player that is waiting for its sequence to open has no file name yet: that is still idle
+    if ((false == PlayingFile()) || (false == InputFPPRemote->HasFileName ()))
     {
         JsonWrite(JsonData, CN_current_sequence,   emptyString);
         JsonWrite(JsonData, CN_playlist,           emptyString);
