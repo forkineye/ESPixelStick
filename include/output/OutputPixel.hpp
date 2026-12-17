@@ -129,7 +129,8 @@ private:
             uint8_t r;
             uint8_t g;
             uint8_t b;
-            uint8_t w;
+            uint8_t w1;
+            uint8_t w2;
         } offset;
         uint8_t Array[4];
     } ColorOffsets_t;
@@ -155,7 +156,8 @@ private:
 
 public:
     c_OutputPixel (OM_OutputPortDefinition_t & OutputPortDefinition,
-                   c_OutputMgr::e_OutputProtocolType outputType);
+                   c_OutputMgr::e_OutputProtocolType outputType, 
+                   const String defaultColorOrder = "rgb");
     virtual ~c_OutputPixel ();
 
     // functions to be provided by the derived class
