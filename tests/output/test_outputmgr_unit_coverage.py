@@ -17,10 +17,10 @@ def snake_case(name):
 class OutputMgrUnitCoverageTests(unittest.TestCase):
     def test_every_output_source_has_one_test_file(self):
         sources = sorted(SOURCE_DIR.glob("*.cpp"))
-        self.assertEqual(48, len(sources))
+        self.assertEqual(52, len(sources))
 
         test_files = sorted(TEST_DIR.glob("test_*.cpp"))
-        self.assertEqual(48, len(test_files))
+        self.assertEqual(52, len(test_files))
 
         for source in sources:
             source_marker = source.stem
