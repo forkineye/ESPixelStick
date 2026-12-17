@@ -627,15 +627,23 @@ void c_FileMgr::GetStatus (JsonObject& json)
 #endif // def SUPPORT_UNZIP
     if (Waiting)
     {
-        // sequences (and with a count of 0, an archive) that wait for the reboot that processes them, and the
-        // seconds until it is taken (-1: not counting down)
+        // Sequences that wait for the reboot that processes them, or with a count of 0 an archive, and the seconds
+        // until it is taken. -1: no reboot is planned, the files are processed at the next one. -2: one is planned
+        // and held off for as long as the device is busy, which on a device that always shows something is forever.
         JsonObject jsonConvert = json[F ("fseqconvert")].to<JsonObject> ();
         int32_t    Seconds     = ConvertRebootRequested ? 0 : -1;
         uint32_t   QuietSince  = ConvertQuietSinceMs;
-        if (ConvertRebootArmed && (0 != QuietSince))
+        if (ConvertRebootArmed && !ConvertRebootRequested)
         {
-            uint32_t Waited = (millis () | 1) - QuietSince;
-            Seconds = (Waited < FileConvertQuietMs) ? int32_t ((FileConvertQuietMs - Waited) / 1000) : 0;
+            if (IsBusyForFileConversion ())
+            {
+                Seconds = -2;
+            }
+            else if (0 != QuietSince)
+            {
+                uint32_t Waited = (millis () | 1) - QuietSince;
+                Seconds = (Waited < FileConvertQuietMs) ? int32_t ((FileConvertQuietMs - Waited) / 1000) : 0;
+            }
         }
         JsonWrite (jsonConvert, F ("count"),   NumFilesToConvert);
         JsonWrite (jsonConvert, F ("kb"),      FilesToConvertKB);
@@ -2480,6 +2488,12 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
             ++NumFilesToConvert;
             FilesToConvertKB += ConvertedKB;
             ConvertSignature += WaitingFileSignature (EntryName, CurrentEntry.size ());
+            if (EntryName.equals (fsUploadFileName))
+            {
+                // This list is built at the end of an upload of this very file. Under the name and size of a file
+                // the start left waiting it would look like that file, which it is not: it is a change of the set.
+                ConvertSignature += 0x9E3779B9;
+            }
             if (FSEQ_DECODER_NO_ROOM == FailureCode)
             {
                 ++NumFilesWithoutRoom;
