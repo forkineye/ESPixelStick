@@ -97,6 +97,7 @@ private:
     FsFile   InputFile;
     FsFile   OutputFile;
     String   OutputName;
+    String   FinishTriedName;       ///< the complete output FindWork has offered for finishing ahead of its turn in the walk
     uint32_t DirPosition = 0;       ///< how far Run() has come in the root directory: every entry is looked at once
     uint32_t InputBytes = 0;
     uint32_t InputStamp = 0;        ///< modify date and time of the input, as the card stores them
