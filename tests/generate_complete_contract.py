@@ -33,11 +33,8 @@ def main():
         sources.append(relative)
         text = source.read_text(encoding="utf-8")
         original_text = text
-        text = "\n".join(
-            line
-            for line in text.splitlines()
-            if not line.lstrip().startswith("#")
-        )
+        # Preprocessor lines are scanned too, the way the coverage guard scans
+        # them: a call that only appears inside a #define still has to be named.
         text = re.sub(
             r"\b([A-Za-z_]\w*)::(~?[A-Za-z_]\w*)\s*\(",
             r"\1::\2 ",
