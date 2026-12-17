@@ -1,0 +1,14 @@
+{
+    "github.copilot.enable": {
+      "*": false
+    },
+  
+    "github.copilot.chat.agent.enabled": false,
+  
+    "editor.inlineSuggest.enabled": true,
+  
+    "editor.codeActionsOnSave": {
+      "source.fixAll": "explicit"
+    }
+  }
+  

@@ -1180,7 +1180,8 @@ void c_FPPDiscovery::GetSysInfoJSON (JsonObject & jsonResponse)
     JsonWrite(jsonResponse, F ("multisync"),    false);
     JsonWrite(jsonResponse, F ("OSVersion"),    "");
     JsonWrite(jsonResponse, F ("OSRelease"),    "");
-    JsonWrite(jsonResponse, F ("channelRanges"), "0");
+    // No "channelRanges" field: xLights FPP Connect uses it in place of the controller range from
+    // its own setup, and a bare "0" is read as channels 0-3, so the uploaded sequence held 4 channels.
     JsonWrite(jsonResponse, F ("majorVersion"), (uint16_t)atoi (ConstConfig.Version));
     JsonWrite(jsonResponse, F ("minorVersion"), (uint16_t)atoi (&ConstConfig.Version[2]));
     JsonWrite(jsonResponse, F ("typeId"),       FPP_TYPE_ID);

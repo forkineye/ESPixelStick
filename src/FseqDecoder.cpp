@@ -38,7 +38,7 @@
 #   define FSQ_ROM8(a, i)       pgm_read_byte (&(a)[i])
 #   define FSQ_ROM16(a, i)      pgm_read_word (&(a)[i])
 #   define FSQ_ROM32(a, i)      pgm_read_dword (&(a)[i])
-#else // the tables are in flash already (ESP32) or it does not matter (PC)
+#else // the tables are in flash already on the ESP32, and on a PC it makes no difference
 #   define FSQ_ROM
 #   define FSQ_ROM8(a, i)       ((a)[i])
 #   define FSQ_ROM16(a, i)      ((a)[i])
