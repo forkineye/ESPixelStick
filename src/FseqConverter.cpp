@@ -554,10 +554,15 @@ c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
                     FileState_t State       = GetFileState (FileName, Entry, nullptr, &FailureCode, &WillRetry);
                     if ((FileState_t::WaitsForConversion == State) || WillRetry)
                     {
-                        // the size fits: a larger file is not offered for conversion
-                        InputBytes = uint32_t (Entry.fileSize ());
-                        InputStamp = GetFileStamp (Entry);
-                        Response   = Work_t::Convert;
+                        // A complete output that is still there could not take the place of this file. Finishing
+                        // that is the work to do, when the walk comes to the output, and not converting once more.
+                        if (!ESP_SD.exists ((FileName + DoneSuffix).c_str ()))
+                        {
+                            // the size fits: a larger file is not offered for conversion
+                            InputBytes = uint32_t (Entry.fileSize ());
+                            InputStamp = GetFileStamp (Entry);
+                            Response   = Work_t::Convert;
+                        }
                     }
                     else if (FileState_t::CannotConvert == State)
                     {
@@ -723,6 +728,9 @@ int c_FseqConverter::ReplaceWithConverted (const String & DoneName, const String
 
             if (!RemoveWorkingFile (FinalName, FinalName))
             {
+                // The compressed file may be half removed: power lost inside its removal shows the same way at
+                // the next start. The complete output is then the only good copy, so it stays for the next start.
+                TargetRemains = false;
                 break;
             }
             TargetRemains = false;
@@ -1136,7 +1144,15 @@ bool c_FseqConverter::BeginOutput (uint32_t TotalBytes)
     {
         // One piece of the final size: tells now whether the card has the room, and lets the history be read back
         // without walking the cluster chain. A card with the room only in pieces is turned down.
+        // On a large card that is nearly full the search for a free run reads the allocation table for seconds
+        // without a pause, longer than the software watchdog of the ESP8266 allows.
+#ifdef ARDUINO_ARCH_ESP8266
+        ESP.wdtDisable ();
+#endif // def ARDUINO_ARCH_ESP8266
         Response = OutputFile.preAllocate (TotalBytes);
+#ifdef ARDUINO_ARCH_ESP8266
+        ESP.wdtEnable (uint32_t (0));
+#endif // def ARDUINO_ARCH_ESP8266
     }
     FeedWDT ();
 
