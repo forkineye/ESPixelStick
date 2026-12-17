@@ -253,6 +253,13 @@ static void AddFailure (const String & FileName, uint32_t Size, uint32_t Stamp, 
         // between. A file that fails again in a way that is not counted is on record already.
         Count     = Known.Count + (IsCountedFailure (Code) ? Weight : 0);
         WriteLine = IsCountedFailure (Code) || (Known.Code != Code);
+        if (IsCountedFailure (Code) && (Known.Count >= InterruptedLimit))
+        {
+            // Given up already. A failure that comes back at every start, like a compressed file that cannot be
+            // removed, must not add a line each time: the record would grow without end.
+            Count     = Known.Count;
+            WriteLine = (Known.Code != Code);
+        }
     }
 
     if (WriteLine)
@@ -472,6 +479,7 @@ uint32_t c_FseqConverter::Run ()
     PrepareRecord ();
     NoteInterruptedConversion ();
     DirPosition = 0;
+    FinishTriedName = emptyString;
     while (Work_t::None != (Work = FindWork (FileName)))
     {
         FeedWDT ();
@@ -485,6 +493,29 @@ uint32_t c_FseqConverter::Run ()
             if (FinishRename (FileName))
             {
                 ++Response;
+
+                // What is under the final name now may be a compressed file of its own: a newer upload that the
+                // output did not belong to. The walk may be past it already, so it is converted here.
+                String FinalName = FileName.substring (0, FileName.length () - strlen (DoneSuffix));
+                FsFile Final;
+                bool   Waits = false;
+                ESP_SD.chdir ();
+                if (Final.open (FinalName.c_str (), O_RDONLY))
+                {
+                    bool        WillRetry = false;
+                    FileState_t State     = GetFileState (FinalName, Final, nullptr, nullptr, &WillRetry);
+                    Waits = (FileState_t::WaitsForConversion == State) || WillRetry;
+                    if (Waits)
+                    {
+                        InputBytes = uint32_t (Final.fileSize ());
+                        InputStamp = GetFileStamp (Final);
+                    }
+                    Final.close ();
+                }
+                if (Waits && ConvertFile (FinalName))
+                {
+                    ++Response;
+                }
             }
         }
         else if (ConvertFile (FileName))
@@ -545,7 +576,11 @@ c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
                 }
                 else if (LowerName.endsWith (String (CN_Dotfseq) + DoneSuffix))
                 {
-                    Response = Work_t::FinishRename;
+                    // once per run: it may have had its turn already, ahead of the walk, with its sequence
+                    if (!FileName.equals (FinishTriedName))
+                    {
+                        Response = Work_t::FinishRename;
+                    }
                 }
                 else
                 {
@@ -554,9 +589,16 @@ c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
                     FileState_t State       = GetFileState (FileName, Entry, nullptr, &FailureCode, &WillRetry);
                     if ((FileState_t::WaitsForConversion == State) || WillRetry)
                     {
-                        // A complete output that is still there could not take the place of this file. Finishing
-                        // that is the work to do, when the walk comes to the output, and not converting once more.
-                        if (!ESP_SD.exists ((FileName + DoneSuffix).c_str ()))
+                        if (ESP_SD.exists ((FileName + DoneSuffix).c_str ()))
+                        {
+                            // A complete output that is still there could not take the place of this file, or
+                            // belongs to an older file of this name. Finishing that comes first, now, wherever
+                            // the output is in the directory. Run looks at this file again afterward.
+                            FileName        = FileName + DoneSuffix;
+                            FinishTriedName = FileName;
+                            Response        = Work_t::FinishRename;
+                        }
+                        else
                         {
                             // the size fits: a larger file is not offered for conversion
                             InputBytes = uint32_t (Entry.fileSize ());
