@@ -206,7 +206,7 @@ private:
     uint32_t fsUploadLastProgressMS = 0;
     uint32_t FseqListRebuildRequestMs = 0;   ///< millis() of the last rebuild request, 0 when none is pending
     uint32_t NumFilesToConvert = 0;          ///< compressed sequences the last list build found
-    uint32_t FilesToConvertKB = 0;           ///< the room they take once converted
+    uint32_t FilesToConvertKB = 0;           ///< their size on the card, compressed as they are
     uint32_t ConvertQuietSinceMs = 0;        ///< millis() since when nothing has been uploading or playing, 0 when not counting
     uint32_t ConvertSignature = 0;           ///< stands for the set of files the last list build found waiting
     uint32_t BootConvertSignature = 0;       ///< the same for what the start left waiting: a reboot for that set would change nothing

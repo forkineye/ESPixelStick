@@ -627,8 +627,8 @@ void c_FileMgr::GetStatus (JsonObject& json)
 #endif // def SUPPORT_UNZIP
     if (Waiting)
     {
-        // Sequences that wait for the reboot that processes them, or with a count of 0 an archive, and the seconds
-        // until it is taken. -1: no reboot is planned, the files are processed at the next one. -2: one is planned
+        // Sequences that wait for the reboot that processes them, or with a count of 0 an archive, their size on
+        // the card, and the seconds until it is taken. -1: no reboot is planned, the files are processed at the next one. -2: one is planned
         // and held off for as long as the device is busy, which on a device that always shows something is forever.
         JsonObject jsonConvert = json[F ("fseqconvert")].to<JsonObject> ();
         int32_t    Seconds     = ConvertRebootRequested ? 0 : -1;
@@ -2274,6 +2274,9 @@ void c_FileMgr::NoteCardRoomChanged ()
     // DEBUG_END;
 } // NoteCardRoomChanged
 
+// true only while the list is built at the end of an upload that arrived complete
+static bool ListBuildCompletesUpload = false;
+
 //-----------------------------------------------------------------------------
 // One file of the set that waits for a reboot. The sum over the set stands for the set, in any order.
 static uint32_t WaitingFileSignature (const String & FileName, uint64_t FileSize)
@@ -2293,15 +2296,16 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
     // DEBUG_START;
 
     char entryName [256];
-    NumFilesToConvert   = 0;
-    FilesToConvertKB    = 0;
-    NumFilesWithoutRoom = 0;
-    ConvertSignature    = 0;
-    FoundZipFile        = false;
     do // once
     {
         if(!SdCardIsInstalled())
         {
+            // no card, nothing waits
+            NumFilesToConvert   = 0;
+            FilesToConvertKB    = 0;
+            NumFilesWithoutRoom = 0;
+            ConvertSignature    = 0;
+            FoundZipFile        = false;
             // DEBUG_V("No SD card installed.");
             BuildDefaultFseqList();
             break;
@@ -2330,6 +2334,13 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
         uint32_t numFiles = 0;
 
         LockSd();
+        // What waits for a conversion is counted anew by every list build. Under the lock: on the ESP32 two
+        // builds can be asked for at the same time, and their counts must not mix.
+        NumFilesToConvert   = 0;
+        FilesToConvertKB    = 0;
+        NumFilesWithoutRoom = 0;
+        ConvertSignature    = 0;
+        FoundZipFile        = false;
     #ifdef SIMULATE_SD
         File InputDir = ESP_SD.open (CN_slashsd, CN_r);
     #else
@@ -2478,20 +2489,20 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
         }
 #endif // def SUPPORT_UNZIP
 #ifdef SUPPORT_FSEQ_CONVERT
-        uint32_t ConvertedKB = 0;
         int      FailureCode = FSEQ_DECODER_OK;
         bool     WillRetry   = false;
-        c_FseqConverter::FileState_t FileState = c_FseqConverter::GetFileState (EntryName, CurrentEntry, &ConvertedKB, &FailureCode, &WillRetry);
+        c_FseqConverter::FileState_t FileState = c_FseqConverter::GetFileState (EntryName, CurrentEntry, nullptr, &FailureCode, &WillRetry);
         if ((c_FseqConverter::FileState_t::WaitsForConversion == FileState) || WillRetry)
         {
             // what the next start will work on
             ++NumFilesToConvert;
-            FilesToConvertKB += ConvertedKB;
+            FilesToConvertKB += uint32_t (CurrentEntry.size () / 1024);
             ConvertSignature += WaitingFileSignature (EntryName, CurrentEntry.size ());
-            if (EntryName.equals (fsUploadFileName))
+            if (ListBuildCompletesUpload && EntryName.equals (fsUploadFileName))
             {
-                // This list is built at the end of an upload of this very file. Under the name and size of a file
-                // the start left waiting it would look like that file, which it is not: it is a change of the set.
+                // This list is built at the end of a complete upload of this very file. Under the name and size of
+                // a file the start left waiting it would look like that file, which it is not: it is a change of
+                // the set. An upload that failed changed nothing.
                 ConvertSignature += 0x9E3779B9;
             }
             if (FSEQ_DECODER_NO_ROOM == FailureCode)
@@ -2756,7 +2767,9 @@ bool c_FileMgr::handleFileUpload (
                     F(" Bytes out of ") + String(totalLen) +
                     F(" bytes. FileLen: ") + GetSdFileSize(fsUploadFileName));
             FeedWDT();
+            ListBuildCompletesUpload = true;
             BuildFseqList(false);
+            ListBuildCompletesUpload = false;
         }
         else
         {
