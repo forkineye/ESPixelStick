@@ -2467,7 +2467,7 @@ function ProcessReceivedJsonStatusMessage(JsonStat) {
         }
         else if (-2 === Convert.seconds) {
             // a restart is planned and held off: the controller is playing, receiving data or being uploaded to
-            Text += "Processed once the controller is idle and restarts by itself. One that is always showing something has to be restarted by hand.";
+            Text += "Restart waiting for idle controller or next restart.";
         }
         else {
             Text += "Processed at the next restart.";
