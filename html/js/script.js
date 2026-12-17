@@ -2459,12 +2459,18 @@ function ProcessReceivedJsonStatusMessage(JsonStat) {
 
     if ({}.hasOwnProperty.call(System, 'fseqconvert')) {
         let Convert = System.fseqconvert;
-        let Text = Convert.count + ((1 === Convert.count) ? " file, " : " files, ") + BytesToMB(Convert.kb * 1024) + " MB. ";
+        // a count of 0 is an archive that waits to be unpacked
+        let Text = (0 === Convert.count) ? "An uploaded archive. " :
+            Convert.count + ((1 === Convert.count) ? " file, " : " files, ") + BytesToMB(Convert.kb * 1024) + " MB. ";
         if (Convert.seconds >= 0) {
-            Text += "Restarting in " + Convert.seconds + " s to convert; offline until that is done.";
+            Text += "Restarting in " + Convert.seconds + " s to process; offline until that is done.";
+        }
+        else if (-2 === Convert.seconds) {
+            // a restart is planned and held off: the controller is playing, receiving data or being uploaded to
+            Text += "Processed once the controller is idle and restarts by itself. One that is always showing something has to be restarted by hand.";
         }
         else {
-            Text += "Converted at the next restart.";
+            Text += "Processed at the next restart.";
         }
         $('#x_fseqconvert').text(Text);
         $('#r_fseqconvert').removeClass("hidden");
