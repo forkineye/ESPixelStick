@@ -2269,6 +2269,16 @@ function drawStream(streamData) {
             ctx.fillRect(10 + (col * size), 10 + (row * size), size - 1, size - 1);
         }
     }
+    else if ($("#diag #viewStyle option:selected").val() === "rgbcc") {
+        maxDisplay = Math.min(streamData.length, (cols * Math.floor((canvas.height - 30) / size)) * 4);
+        for (let i = 0; i < maxDisplay; i += 5) {
+            let WhiteLevel = streamData[i + 3];
+            ctx.fillStyle = 'rgb(' + Math.max(streamData[i + 0], WhiteLevel) + ',' + Math.max(streamData[i + 1], WhiteLevel) + ',' + Math.max(streamData[i + 2], WhiteLevel) + ')';
+            let col = (i / 5) % cols;
+            let row = Math.floor((i / 5) / cols);
+            ctx.fillRect(10 + (col * size), 10 + (row * size), size - 1, size - 1);
+        }
+    }
     else {
         maxDisplay = Math.min(streamData.length, (cols * Math.floor((canvas.height - 30) / size)));
         for (let i = 0; i < maxDisplay; i++) {

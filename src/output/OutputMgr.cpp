@@ -56,6 +56,10 @@
 #include "output/OutputUCS8903Rmt.hpp"
 #include "output/OutputTLS3001Rmt.hpp"
 #include "output/OutputTLS3001I2S.hpp"
+#include "output/OutputWS2805I2S.hpp"
+#include "output/OutputWS2805Rmt.hpp"
+#include "output/OutputWS2805Uart.hpp"
+
 // needs to be last
 #include "output/OutputMgr.hpp"
 
@@ -161,6 +165,10 @@ static const SupportedOutputProtocol_t SupportedOutputProtocolList[] =
     #ifdef SUPPORT_OutputProtocol_FireGod
     {c_OutputMgr::e_OutputProtocolType::OutputProtocol_FireGod, "FireGod", OM_PortType_t::OM_SERIAL},
     #endif // def SUPPORT_OutputProtocol_FireGod
+
+    #ifdef SUPPORT_OutputProtocol_WS2805
+    {c_OutputMgr::e_OutputProtocolType::OutputProtocol_WS2805, "WS2805", OM_PortType_t::OM_SERIAL},
+    #endif // def SUPPORT_OutputProtocol_WS2805
 };
 
 union alignas (32) OutputProtocolClasses_t
@@ -224,6 +232,10 @@ union alignas (32) OutputProtocolClasses_t
     #ifdef SUPPORT_OutputProtocol_GRINCH
     c_OutputGrinchSpi OutputGrinchSpi;
     #endif // def SUPPORT_OutputProtocol_GRINCH
+    
+    #ifdef SUPPORT_OutputProtocol_WS2805
+    AddToProtocolClassList (OutputWS2805);
+    #endif // def SUPPORT_OutputProtocol_WS2805
 
     // Add new types here
 };
@@ -901,6 +913,30 @@ void c_OutputMgr::InstantiateNewOutputChannel (uint32_t PortIndex, e_OutputProto
                 break;
             }
             #endif // SUPPORT_OutputProtocol_Servo_PCA9685
+
+            #ifdef SUPPORT_OutputProtocol_WS2805
+            case e_OutputProtocolType::OutputProtocol_WS2805:
+            {
+                // DEBUG_V ("OutputType_WS2805");
+                if (CurrentOutput.PortDefinition.PortType == OM_PortType_t::OM_SERIAL)
+                {
+                    // DEBUG_V ("UART");
+                    // DEBUG_V (String (F (" Starting WS2805 for port '")) + CurrentOutput.DriverId + "'. " + CN_stars);
+                    AllocatePort (CLASS_TYPE_NAME (c_OutputWS2805), CurrentOutput, OutputProtocol_WS2805);
+                    // DEBUG_V ();
+                    break;
+                }
+
+                if (!BuildingNewConfig)
+                {
+                    logcon (CN_stars + String (F (" Cannot Start WS2805 for port '")) + CurrentOutput.DriverId + "'. " + CN_stars);
+                }
+                AllocatePort (c_OutputDisabled, CurrentOutput, OutputProtocol_Disabled);
+                // DEBUG_V ();
+
+                break;
+            }
+            #endif // def SUPPORT_OutputProtocol_WS2805
 
             #ifdef SUPPORT_OutputProtocol_WS2811
             case e_OutputProtocolType::OutputProtocol_WS2811:

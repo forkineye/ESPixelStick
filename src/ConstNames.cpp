@@ -2,7 +2,7 @@
 * ConstNames.hpp - List of strings that can be reused
 *
 * Project: ESPixelStick - An ESP8266 / ESP32 and E1.31 based pixel driver
-* Copyright (c) 2021, 2022 Shelby Merrick
+* Copyright (c) 2021, 2027 Shelby Merrick
 * http://www.forkineye.com
 *
 *  This program is provided free for you to use in any way that you wish,
@@ -262,6 +262,7 @@ const CN_PROGMEM char CN_weus                     [] = "weus";
 const CN_PROGMEM char CN_wifi                     [] = "wifi";
 const CN_PROGMEM char CN_WiFiDrv                  [] = "WiFiDrv";
 const CN_PROGMEM char CN_WS2801                   [] = "WS2801";
+const CN_PROGMEM char CN_WS2805                   [] = "WS2805";
 const CN_PROGMEM char CN_WS2811                   [] = "WS2811";
 const CN_PROGMEM char CN_XP                       [] = "XP";
 const CN_PROGMEM char CN_zig_size                 [] = "zig_size";

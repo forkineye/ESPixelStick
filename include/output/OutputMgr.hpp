@@ -154,6 +154,9 @@ public:
         OutputProtocol_FireGod = 16,
         #endif // def SUPPORT_OutputProtocol_FireGod
 
+        #ifdef SUPPORT_OutputProtocol_WS2805
+        OutputProtocol_WS2805 = 17,
+        #endif // def SUPPORT_OutputProtocol_WS2805
         // Add new types here
 
         // Must be last
