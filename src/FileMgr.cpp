@@ -2417,6 +2417,8 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
     #endif // ndef SIMULATE_SD
 
         InputDir.close();
+        // taken under the lock: another list build may start over on the shared counters once it is released
+        uint32_t BuiltSignature = ConvertSignature;
         UnLockSd();
 
         // close the array and add the descriptive data
@@ -2435,14 +2437,14 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
         // of waiting files that differs from that one.
         if (IsBooting)
         {
-            BootConvertSignature = ConvertSignature;
+            BootConvertSignature = BuiltSignature;
             ConvertRebootArmed   = false;
         }
-        else if (ConvertSignature != BootConvertSignature)
+        else if (BuiltSignature != BootConvertSignature)
         {
             // The set changed. It may change back (the waiting file deleted and uploaded again), which is a
             // change all the same: from here on, no set is the one the start left.
-            BootConvertSignature = ~ConvertSignature;
+            BootConvertSignature = ~BuiltSignature;
             ConvertRebootArmed   = true;
         }
         else

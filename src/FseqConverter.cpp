@@ -479,7 +479,8 @@ uint32_t c_FseqConverter::Run ()
     PrepareRecord ();
     NoteInterruptedConversion ();
     DirPosition = 0;
-    FinishTriedName = emptyString;
+    FinishTriedName  = emptyString;
+    ConvertTriedName = emptyString;
     while (Work_t::None != (Work = FindWork (FileName)))
     {
         FeedWDT ();
@@ -512,9 +513,14 @@ uint32_t c_FseqConverter::Run ()
                     }
                     Final.close ();
                 }
-                if (Waits && ConvertFile (FinalName))
+                if (Waits)
                 {
-                    ++Response;
+                    // one try per run, here or when the walk comes to the file
+                    ConvertTriedName = FinalName;
+                    if (ConvertFile (FinalName))
+                    {
+                        ++Response;
+                    }
                 }
             }
         }
@@ -577,9 +583,10 @@ c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
                 else if (LowerName.endsWith (String (CN_Dotfseq) + DoneSuffix))
                 {
                     // once per run: it may have had its turn already, ahead of the walk, with its sequence
-                    if (!FileName.equals (FinishTriedName))
+                    if (!FileName.equalsIgnoreCase (FinishTriedName))
                     {
-                        Response = Work_t::FinishRename;
+                        FinishTriedName = FileName;
+                        Response        = Work_t::FinishRename;
                     }
                 }
                 else
@@ -589,14 +596,22 @@ c_FseqConverter::Work_t c_FseqConverter::FindWork (String & FileName)
                     FileState_t State       = GetFileState (FileName, Entry, nullptr, &FailureCode, &WillRetry);
                     if ((FileState_t::WaitsForConversion == State) || WillRetry)
                     {
-                        if (ESP_SD.exists ((FileName + DoneSuffix).c_str ()))
+                        if (FileName.equalsIgnoreCase (ConvertTriedName))
+                        {
+                            // Run has tried this one already in this run, after finishing its leftover output
+                        }
+                        else if (ESP_SD.exists ((FileName + DoneSuffix).c_str ()))
                         {
                             // A complete output that is still there could not take the place of this file, or
                             // belongs to an older file of this name. Finishing that comes first, now, wherever
-                            // the output is in the directory. Run looks at this file again afterward.
-                            FileName        = FileName + DoneSuffix;
-                            FinishTriedName = FileName;
-                            Response        = Work_t::FinishRename;
+                            // the output is in the directory, unless the walk has been there and it failed. Run
+                            // looks at this file again after a finish that worked.
+                            if (!(FileName + DoneSuffix).equalsIgnoreCase (FinishTriedName))
+                            {
+                                FileName        = FileName + DoneSuffix;
+                                FinishTriedName = FileName;
+                                Response        = Work_t::FinishRename;
+                            }
                         }
                         else
                         {
