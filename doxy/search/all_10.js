@@ -47,13 +47,14 @@ var searchData=
   ['rgb2hsv_44',['rgb2hsv',['../classc___input_effect_engine.html#a6751a5a67dd911744b80574029cac95c',1,'c_InputEffectEngine']]],
   ['ringbytes_45',['ringBytes',['../struct_fseq_decoder_config__t.html#a989456dbe07e236442550b4002a6fe91',1,'FseqDecoderConfig_t']]],
   ['ringsegments_46',['ringSegments',['../struct_fseq_decoder_config__t.html#ae02b2cee5cd1c6b517e30206fde6a537',1,'FseqDecoderConfig_t']]],
-  ['roamchecksallowed_47',['RoamChecksAllowed',['../classc___wi_fi_driver.html#a9a372b33c373c05cc72fad88f01ed98d',1,'c_WiFiDriver']]],
-  ['roamchecktimer_48',['RoamCheckTimer',['../classc___wi_fi_driver.html#a4492c8e6b3f3749ba80aec6ea55caf02',1,'c_WiFiDriver']]],
-  ['roamcheckwaitms_49',['RoamCheckWaitMs',['../classc___wi_fi_driver.html#a00849a2ecafcca166cbc504448992f2d',1,'c_WiFiDriver']]],
-  ['roamingenabled_50',['RoamingEnabled',['../classc___wi_fi_driver.html#aa37983f1e2e57286e136100fc97a70fe',1,'c_WiFiDriver']]],
-  ['roamminimprovement_51',['RoamMinImprovement',['../classc___wi_fi_driver.html#a2a7cf6761656e9f9ba0da1639a03cc4d',1,'c_WiFiDriver']]],
-  ['roamrssithreshold_52',['RoamRssiThreshold',['../classc___wi_fi_driver.html#a0d22aa8ce23897c3f42a9b6ee8281589',1,'c_WiFiDriver']]],
-  ['roamtargetbssid_53',['RoamTargetBssid',['../classc___wi_fi_driver.html#a33998e2964523e8af170d843827348ca',1,'c_WiFiDriver']]],
-  ['roamtargetchannel_54',['RoamTargetChannel',['../classc___wi_fi_driver.html#a2ab27ff67fbc07746274f569a94dda75',1,'c_WiFiDriver']]],
-  ['roamweaktime_55',['RoamWeakTime',['../classc___wi_fi_driver.html#a0006753f6a9185d348b362ff282a6dbb',1,'c_WiFiDriver']]]
+  ['riscvcompat_2eh_47',['RiscVCompat.h',['../_risc_v_compat_8h.html',1,'']]],
+  ['roamchecksallowed_48',['RoamChecksAllowed',['../classc___wi_fi_driver.html#a9a372b33c373c05cc72fad88f01ed98d',1,'c_WiFiDriver']]],
+  ['roamchecktimer_49',['RoamCheckTimer',['../classc___wi_fi_driver.html#a4492c8e6b3f3749ba80aec6ea55caf02',1,'c_WiFiDriver']]],
+  ['roamcheckwaitms_50',['RoamCheckWaitMs',['../classc___wi_fi_driver.html#a00849a2ecafcca166cbc504448992f2d',1,'c_WiFiDriver']]],
+  ['roamingenabled_51',['RoamingEnabled',['../classc___wi_fi_driver.html#aa37983f1e2e57286e136100fc97a70fe',1,'c_WiFiDriver']]],
+  ['roamminimprovement_52',['RoamMinImprovement',['../classc___wi_fi_driver.html#a2a7cf6761656e9f9ba0da1639a03cc4d',1,'c_WiFiDriver']]],
+  ['roamrssithreshold_53',['RoamRssiThreshold',['../classc___wi_fi_driver.html#a0d22aa8ce23897c3f42a9b6ee8281589',1,'c_WiFiDriver']]],
+  ['roamtargetbssid_54',['RoamTargetBssid',['../classc___wi_fi_driver.html#a33998e2964523e8af170d843827348ca',1,'c_WiFiDriver']]],
+  ['roamtargetchannel_55',['RoamTargetChannel',['../classc___wi_fi_driver.html#a2ab27ff67fbc07746274f569a94dda75',1,'c_WiFiDriver']]],
+  ['roamweaktime_56',['RoamWeakTime',['../classc___wi_fi_driver.html#a0006753f6a9185d348b362ff282a6dbb',1,'c_WiFiDriver']]]
 ];

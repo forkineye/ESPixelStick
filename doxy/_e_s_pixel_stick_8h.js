@@ -18,6 +18,7 @@ var _e_s_pixel_stick_8h =
     [ "NanoSecondsInASecond", "_e_s_pixel_stick_8h.html#ab73f925aed9ed21d9f3da5037e690023", null ],
     [ "STRING", "_e_s_pixel_stick_8h.html#a6397b2c899f7047ba4fec38d9506e042", null ],
     [ "STRINGIFY", "_e_s_pixel_stick_8h.html#a43e1cad902b6477bec893cb6430bd6c8", null ],
+    [ "SUPPORT_WIFI", "_e_s_pixel_stick_8h.html#a0534e99d48b41f397b34398e124afeb1", null ],
     [ "__attribute__", "_e_s_pixel_stick_8h.html#a38c4f32904d571425ea367bd433b2e95", null ],
     [ "DelayReboot", "_e_s_pixel_stick_8h.html#a2d941111e6837719d2ab46924313aca1", null ],
     [ "deserializeCore", "_e_s_pixel_stick_8h.html#a067b67c856af5452506085e83cdb2b01", null ],
