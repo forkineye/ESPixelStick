@@ -3,8 +3,25 @@ on: [push, pull_request, workflow_dispatch]
 env:
   VERSION_BASE: "4.0"
 jobs:
+  test:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install PlatformIO
+        run: python -m pip install --upgrade platformio
+      - name: Run automated tests
+        run: python -m unittest discover -s tests -v
+      - name: Run native firmware unit tests
+        run: pio test -e native
+
   firmware:
     strategy:
+      # one target that fails (a throttled library clone, for example) must not cancel the others
+      fail-fast: false
       matrix:
         include:
           # ESPixelStick V3
@@ -45,6 +62,9 @@ jobs:
             chip: "esp32"
           # QuinLed QUAD Dig OCTA
           - target: "esp32_quinled_dig_octa"
+            chip: "esp32"
+          # QuinLed Dig OCTA Brainboard v4
+          - target: "esp32_quinled_dig_octa_v4"
             chip: "esp32"
           # QuinLed QUAD
           - target: "esp32_quinled_quad"
@@ -194,6 +214,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install --upgrade platformio
 
+      # The libraries are cloned from GitHub by every job, and GitHub throttles anonymous clones when
+      # the whole matrix starts at once: fetch them ahead of the build and try again on a failure.
+      - name: Install packages and libraries for ${{ matrix.target }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if pio pkg install -e ${{ matrix.target }}; then exit 0; fi
+            echo "pio pkg install failed (attempt $attempt), waiting before the next try"
+            sleep $((attempt * 30))
+          done
+          exit 1
+
       # Build and move / rename firmware files
       # Make sure to update bootloader and boot_app0.bin location when the ESP32 core updates
       - name: Compile for ${{ matrix.target }}
@@ -217,7 +248,7 @@ jobs:
           path: debug
 
   package:
-    needs: firmware
+    needs: [firmware, test]
     runs-on: ubuntu-26.04
     steps:
       # Checkout ESPixelStick

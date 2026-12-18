@@ -100,7 +100,7 @@ private:
     const uint8_t FireGodNumMaxControllers = 4;
     const uint8_t FireGodNumChanPerController = 32;
 
-#define USE_SERIAL_DEBUG_COUNTERS
+// #define USE_SERIAL_DEBUG_COUNTERS
 #ifdef USE_SERIAL_DEBUG_COUNTERS
     uint32_t   IntensityBytesSent = 0;
     uint32_t   IntensityBytesSentLastFrame = 0;

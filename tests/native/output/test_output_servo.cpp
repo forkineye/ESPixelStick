@@ -1,0 +1,3 @@
+#include "output_test.hpp"
+void testOutputServo(){const auto h=readOutputProjectFile("include/output/OutputServoPCA9685.hpp"); const auto s=readOutputProjectFile("src/output/OutputServoPCA9685.cpp"); TEST_ASSERT_TRUE(outputFileContainsAll(h,{"class c_OutputServoPCA9685","SetConfig","GetConfig","Process","GetDriverName","SetChannel"})); TEST_ASSERT_TRUE(outputFileContainsAll(s,{"c_OutputServoPCA9685::c_OutputServoPCA9685","c_OutputServoPCA9685::~c_OutputServoPCA9685","c_OutputServoPCA9685::SetConfig","c_OutputServoPCA9685::GetConfig","c_OutputServoPCA9685::Process","c_OutputServoPCA9685::GetDriverName"}));}
+int main(){UNITY_BEGIN();RUN_TEST(testOutputServo);return UNITY_END();}

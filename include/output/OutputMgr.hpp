@@ -65,7 +65,7 @@ public:
     void      SetConfig         (const char * NewConfig);  ///< Save the current configuration data to nvram
     void      SetConfig         (ArduinoJson::JsonDocument & NewConfig);  ///< Save the current configuration data to nvram
     void      GetStatus         (JsonObject & jsonStatus);
-    IRAM_ATTR uint8_t * ISR_GetBufferAddress  () { return pOutputBuffer; } ///< Get the address of the buffer into which the E1.31 handler will stuff data
+    inline uint8_t * ISR_GetBufferAddress  () { return pOutputBuffer; } ///< Get the address of the buffer into which the E1.31 handler will stuff data
     uint32_t  GetBufferUsedSize () { return UsedBufferSize; } ///< Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data
     uint32_t  GetBufferSize     () { return uint32_t(OM_MAX_NUM_CHANNELS); } ///< Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data
     void      DeleteConfig      () { FileMgr.DeleteFlashFile (ConfigFileName); }
@@ -74,7 +74,10 @@ public:
     void      WriteChannelData  (uint32_t StartChannelId, uint32_t ChannelCount, uint8_t * pData);
     void      ReadChannelData   (uint32_t StartChannelId, uint32_t ChannelCount, uint8_t *pTargetData);
     void      ClearBuffer       ();
-    void      TaskPoll          ();
+    uint32_t  GetBufferTailSize () { return (UsedBufferSize < GetBufferSize ()) ? GetBufferSize () - UsedBufferSize : 0; } ///< bytes at the end of the buffer that no configured output uses
+    uint8_t * ReserveBufferTail (uint32_t Size); ///< lend the last Size bytes of the buffer to a file upload while the outputs keep running; nullptr when they are in use
+    void      ReleaseBufferTail ();              ///< the upload is done with the end of the buffer
+    bool      IsBufferTailReserved () { return 0 != ReservedTailSize; } ///< an upload holds the end of the buffer right now
     void      RelayUpdate       (uint8_t RelayId, String & NewValue, String & Response);
     void      ClearStatistics   (void);
     uint8_t   GetNumPorts       () {return NumOutputPorts;}
@@ -151,6 +154,9 @@ public:
         OutputProtocol_FireGod = 16,
         #endif // def SUPPORT_OutputProtocol_FireGod
 
+        #ifdef SUPPORT_OutputProtocol_WS2805
+        OutputProtocol_WS2805 = 17,
+        #endif // def SUPPORT_OutputProtocol_WS2805
         // Add new types here
 
         // Must be last
@@ -184,6 +190,7 @@ private:
 
     uint8_t    *pOutputBuffer = nullptr;
     uint32_t   UsedBufferSize = 0;
+    uint32_t   ReservedTailSize = 0; ///< bytes at the end of the buffer lent to a file upload; ClearBuffer() leaves them alone
 
     #ifndef DEFAULT_CONSOLE_TX_GPIO
     #define DEFAULT_CONSOLE_TX_GPIO gpio_num_t::GPIO_NUM_1

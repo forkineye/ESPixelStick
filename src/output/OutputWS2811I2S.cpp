@@ -24,26 +24,24 @@
 
 //----------------------------------------------------------------------------
 #ifdef WS2811_I2S_DEBUG_COUNTERS
-uint32_t StartNewFrameBaseCount = 0;
+static uint32_t StartNewFrameBaseCount = 0;
+static uint32_t GetDataSlicesToSendBaseCount = 0;
+static uint32_t SetDefaultDataValueBaseCount = 0;
 #endif // def WS2811_I2S_DEBUG_COUNTERS
-// return false if there are no more data slices to send
-static void IRAM_ATTR StartNewFrameBase (void * arg)
+
+//----------------------------------------------------------------------------
+static bool IRAM_ATTR StartNewFrameBase (void * arg)
 {
     #ifdef WS2811_I2S_DEBUG_COUNTERS
     StartNewFrameBaseCount++;
     #endif // def WS2811_I2S_DEBUG_COUNTERS
     
-    reinterpret_cast<c_OutputWS2811I2S*> (arg)->ISR_StartNewDataFrame ();
+    return reinterpret_cast<c_OutputWS2811I2S*> (arg)->ISR_StartNewDataFrame ();
 } // StartNewFrameBase
 
 //----------------------------------------------------------------------------
-#ifdef WS2811_I2S_DEBUG_COUNTERS
-uint32_t GetDataSlicesToSendBaseCount = 0;
-#endif // def WS2811_I2S_DEBUG_COUNTERS
-
-//----------------------------------------------------------------------------
 // return false if there are no more data slices to send
-static bool IRAM_ATTR GetDataSlicesToSendBase (void * arg, c_OutputI2S::I2S_Item_t * DataToSend, uint32_t numSlices, c_OutputI2S::I2S_Item_t DefaultIntensitySliceData)
+static bool IRAM_ATTR GetDataSlicesToSendBase (void * arg, c_OutputI2S::I2S_Item_t * DataToSend, uint32_t & numSlices, c_OutputI2S::I2S_Item_t DefaultIntensitySliceData)
 {
     #ifdef WS2811_I2S_DEBUG_COUNTERS
     ++GetDataSlicesToSendBaseCount;
@@ -51,6 +49,16 @@ static bool IRAM_ATTR GetDataSlicesToSendBase (void * arg, c_OutputI2S::I2S_Item
 
     return reinterpret_cast<c_OutputWS2811I2S*> (arg)->ISR_GetNextDataSlicesToSend (DataToSend, numSlices, DefaultIntensitySliceData);
 } // ISR_GetNextBitToSend
+
+//----------------------------------------------------------------------------
+static void SetDefaultDataValueBase (void * arg, c_OutputI2S::I2S_Item_t DefaultIntensitySliceData)
+{
+    #ifdef WS2811_I2S_DEBUG_COUNTERS
+    ++SetDefaultDataValueBaseCount;
+    #endif // def WS2811_I2S_DEBUG_COUNTERS
+
+    reinterpret_cast<c_OutputWS2811I2S*> (arg)->SetDefaultDataValue (DefaultIntensitySliceData);
+} // SetDefaultDataValueBase
 
 //----------------------------------------------------------------------------
 c_OutputWS2811I2S::c_OutputWS2811I2S (OM_OutputPortDefinition_t & OutputPortDefinition,
@@ -91,38 +99,23 @@ void c_OutputWS2811I2S::Begin ()
 
     c_OutputWS2811::Begin ();
 
-    // make sure we are in the paused state
+    // make sure we are in the paused state (gets unpaused later)
     PauseOutput (true);
 
-    // DEBUG_V (String ("DataPin: ") + String (DataPin));
-
-    ZeroHighBitSliceCount = I2Sdriver->GetNumTimeSlicesForTargetTimeNS (WS2811_PIXEL_NS_BIT_0_HIGH);
-    ZeroLowBitSliceCount  = I2Sdriver->GetNumTimeSlicesForTargetTimeNS (WS2811_PIXEL_NS_BIT_0_LOW);
-    // OneHighBitSliceCount  = I2Sdriver->GetNumTimeSlicesForTargetTimeNS (WS2811_PIXEL_NS_BIT_1_HIGH);
-    // OneLowBitSliceCount   = I2Sdriver->GetNumTimeSlicesForTargetTimeNS (WS2811_PIXEL_NS_BIT_1_LOW);
-    OneHighBitSliceCount  = ZeroLowBitSliceCount;
-    OneLowBitSliceCount   = ZeroHighBitSliceCount;
-
-    // DEBUG_V (String ("ZeroHighBitSliceCount: ") + String (ZeroHighBitSliceCount));
-    // DEBUG_V (String (" ZeroLowBitSliceCount: ") + String (ZeroLowBitSliceCount));
-    // DEBUG_V (String (" OneHighBitSliceCount: ") + String (OneHighBitSliceCount));
-    // DEBUG_V (String ("  OneLowBitSliceCount: ") + String (OneLowBitSliceCount));
-
-    FrameResetSliceCount        = 0;
-    FrameResetCurrentSliceCount = 0;
-    HighBitCurrentSliceCount    = 0;
-    LowBitCurrentSliceCount     = 0;
+    FrameResetSliceCount          = 0;
+    FrameResetRemainingSliceCount = 0;
 
     c_OutputI2S::OutputI2SChannelConfig_t OutputI2SConfig;
-    OutputI2SConfig.I2SChannelId              = uint32_t (OutputPortDefinition.PortId);
-    OutputI2SConfig.DataPin                   = gpio_num_t (OutputPortDefinition.gpios.data);
-    OutputI2SConfig.arg                       = this;
-    OutputI2SConfig.StartNewFrame             = StartNewFrameBase;
-    OutputI2SConfig.GetNextIntensityBitSlices = GetDataSlicesToSendBase;
-    OutputI2SConfig.IdleLevelIsHigh           = true; // idle is low
-    OutputI2SConfig.IsActive                  = false; // do not output data
+    OutputI2SConfig.I2SChannelId                 = uint32_t (OutputPortDefinition.PortId);
+    OutputI2SConfig.DataPin                      = gpio_num_t (OutputPortDefinition.gpios.data);
+    OutputI2SConfig.arg                          = this;
+    OutputI2SConfig.StartNewFrame                = StartNewFrameBase;
+    OutputI2SConfig.GetNextIntensityBitSlices    = GetDataSlicesToSendBase;
+    OutputI2SConfig.SetDefaultDataValue          = SetDefaultDataValueBase;
+    OutputI2SConfig.IdleLevelIsHigh              = true; // idle is low
+    OutputI2SConfig.IsEnabled                    = false; // do not output data
 
-    I2Sdriver->RegisterSlotDevice (OutputI2SConfig, &DataBit, &DataBitMask);
+    I2Sdriver->RegisterSlotDevice (OutputI2SConfig, DataBit, DataBitMask);
 
     // DEBUG_V (String ("    DataBit: 0x") + String (DataBit, HEX));
     // DEBUG_V (String ("DataBitMask: 0x") + String (DataBitMask, HEX));
@@ -138,23 +131,8 @@ void c_OutputWS2811I2S::CalculateFrameBitSlices ()
 {
     // DEBUG_START;
 
-    uint32_t MinFrameLenNS = 25 * NanoSecondsInAMilliSecond;
-    uint32_t FrameDurationInNS = ActualFrameDurationMicroSec * NanoSecondsInAMicroSecond;
-    // DEBUG_V (String (" ActualFrameDurationMicroSec: ") + String (ActualFrameDurationMicroSec));
-    // DEBUG_V (String ("           FrameDurationInNS: ") + String (FrameDurationInNS));
-    // DEBUG_V (String ("     InterFrameGapInMicroSec: ") + String (InterFrameGapInMicroSec));
-
-    uint32_t InterFrameGapInNS = InterFrameGapInMicroSec * NanoSecondsInAMicroSecond;
-    // DEBUG_V (String ("           InterFrameGapInNS: ") + String (InterFrameGapInNS));
-
-    FrameDurationInNS += InterFrameGapInNS;
-    // DEBUG_V (String ("       new FrameDurationInNS: ") + String (FrameDurationInNS));
-    // DEBUG_V (String ("               MinFrameLenNS: ") + String (MinFrameLenNS));
-    
-    uint32_t IdleLenNS = (MinFrameLenNS > FrameDurationInNS) ? MinFrameLenNS - FrameDurationInNS : 2 *NanoSecondsInAMicroSecond; 
-    // DEBUG_V (String ("                   IdleLenNS: ") + String (IdleLenNS));
-    
     FrameResetSliceCount = I2Sdriver->GetNumTimeSlicesForTargetTimeNS (InterFrameGapInMicroSec * NanoSecondsInAMicroSecond);
+    FrameResetSliceCount = (FrameResetSliceCount + (sizeof (c_OutputI2S::I2SDataAsUint_t) - 1)) & ~ (sizeof (c_OutputI2S::I2SDataAsUint_t) - 1); // round up to the nearest multiple of the data type size
     // DEBUG_V (String ("        FrameResetSliceCount: ") + String (FrameResetSliceCount));
 
     // DEBUG_END;
@@ -175,13 +153,13 @@ bool c_OutputWS2811I2S::SetConfig (ArduinoJson::JsonObject& jsonConfig)
 
     if (OutputBufferSize)
     {
-        // DEBUG_V ("start the transmiter");
+        // DEBUG_V ("start the transmitter");
         CalculateFrameBitSlices ();
         PauseOutput (false);
     }
     else
     {
-        // DEBUG_V ("stop the transmiter");
+        // DEBUG_V ("stop the transmitter");
         PauseOutput (true);
     }
 
@@ -200,14 +178,14 @@ void c_OutputWS2811I2S::SetOutputBufferSize (uint32_t NumChannelsToOutput)
 
     if (OutputBufferSize)
     {
-        // DEBUG_V ("start the transmiter");
+        // DEBUG_V ("start the transmitter");
         PauseOutput (true);
         CalculateFrameBitSlices ();
         PauseOutput (false);
     }
     else
     {
-        // DEBUG_V ("stop the transmiter");
+        // DEBUG_V ("stop the transmitter");
         PauseOutput (true);
     }
 
@@ -229,31 +207,32 @@ void c_OutputWS2811I2S::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     JsonObject JsonCounters = jsonStatus["WS2811_I2S_DEBUG_COUNTERS"].to<JsonObject> ();
     
     JsonWrite (JsonCounters, "GetDataSlicesToSendBaseCount",GetDataSlicesToSendBaseCount);
+    JsonWrite (JsonCounters, "SetDefaultDataValueBaseCount", SetDefaultDataValueBaseCount);
+
     JsonWrite (JsonCounters, "StartNewFrameBaseCount",      StartNewFrameBaseCount);
-    JsonWrite (JsonCounters, "GetDataSlices",               I2SDebugCounters.GetDataSlices);
+    JsonWrite (JsonCounters, "GetDataSlicesI",              I2SDebugCounters.GetDataSlicesI);
+    JsonWrite (JsonCounters, "GetDataSlicesII",             I2SDebugCounters.GetDataSlicesII);
+    JsonWrite (JsonCounters, "GetDataSlicesIII",            I2SDebugCounters.GetDataSlicesIII);
     JsonWrite (JsonCounters, "FrameStarts",                 I2SDebugCounters.FrameStarts);
     JsonWrite (JsonCounters, "FrameEnds",                   I2SDebugCounters.FrameEnds);
-    JsonWrite (JsonCounters, "FrameResetBitSlices",         I2SDebugCounters.FrameResetBitSlices);
-    JsonWrite (JsonCounters, "IdleBitSlices",               I2SDebugCounters.IdleBitSlices);
-    JsonWrite (JsonCounters, "DataBitSlices",               I2SDebugCounters.DataBitSlices);
-    JsonWrite (JsonCounters, "DataBits",                    I2SDebugCounters.DataBits);
-    JsonWrite (JsonCounters, "DataBytes",                   I2SDebugCounters.DataBytes);
-    JsonWrite (JsonCounters, "BitSliceHigh",                I2SDebugCounters.BitSliceHigh);
-    JsonWrite (JsonCounters, "BitSliceLow",                 I2SDebugCounters.BitSliceLow);
-    JsonWrite (JsonCounters, "DataBitEnd",                  I2SDebugCounters.DataBitEnd);
-    JsonWrite (JsonCounters, "DataByteEnd",                 I2SDebugCounters.DataByteEnd);
+    JsonWrite (JsonCounters, "FrameReset",                  I2SDebugCounters.FrameReset);
+    JsonWrite (JsonCounters, "FrameResetI",                 I2SDebugCounters.FrameResetI);
+    JsonWrite (JsonCounters, "FrameResetII",                I2SDebugCounters.FrameResetII);
+    JsonWrite (JsonCounters, "FrameResetIII",               I2SDebugCounters.FrameResetIII);
+    JsonWrite (JsonCounters, "FrameResetAlignments",        I2SDebugCounters.FrameResetAlignments);
+    JsonWrite (JsonCounters, "FrameResetDone",              I2SDebugCounters.FrameResetDone);
+    JsonWrite (JsonCounters, "IdleSliceCount",              I2SDebugCounters.IdleSliceCount);
+    JsonWrite (JsonCounters, "DataI",                       I2SDebugCounters.DataI);
+    JsonWrite (JsonCounters, "DataII",                      I2SDebugCounters.DataII);
+    JsonWrite (JsonCounters, "DataIII",                     I2SDebugCounters.DataIII);
+    JsonWrite (JsonCounters, "DataIV",                      I2SDebugCounters.DataIV);
+    JsonWrite (JsonCounters, "DataByteCount",               I2SDebugCounters.DataByteCount);
     JsonWrite (JsonCounters, "UnKnownFrameState",           I2SDebugCounters.UnKnownFrameState);
 
-    JsonWrite (JsonCounters, "DataBitMask",                 String (DataBitMask,HEX));
-    JsonWrite (JsonCounters, "DataBit",                     String (DataBit,HEX));
-    JsonWrite (JsonCounters, "ZeroHighBitSliceCount",       ZeroHighBitSliceCount);
-    JsonWrite (JsonCounters, "ZeroLowBitSliceCount",        ZeroLowBitSliceCount);
-    JsonWrite (JsonCounters, "OneHighBitSliceCount",        OneHighBitSliceCount);
-    JsonWrite (JsonCounters, "OneLowBitSliceCount",         OneLowBitSliceCount);
-    JsonWrite (JsonCounters, "HighBitCurrentSliceCount",    HighBitCurrentSliceCount);
-    JsonWrite (JsonCounters, "LowBitCurrentSliceCount",     LowBitCurrentSliceCount);
-    JsonWrite (JsonCounters, "FrameResetSliceCount",        FrameResetSliceCount);
-    JsonWrite (JsonCounters, "FrameResetCurrentSliceCount", FrameResetCurrentSliceCount);
+    JsonWrite (JsonCounters, "DataBitMask",                 String (DataBitMask, HEX));
+    JsonWrite (JsonCounters, "DataBit",                     String (DataBit, HEX));
+    JsonWrite (JsonCounters, "FrameResetBitCount",          FrameResetSliceCount);
+    JsonWrite (JsonCounters, "FrameResetRemainingBitCount", FrameResetRemainingSliceCount);
     JsonWrite (JsonCounters, "DataPattern",                 String (DataPattern, HEX));
     JsonWrite (JsonCounters, "DataPatternMask",             String (DataPatternMask, HEX));
 
@@ -263,7 +242,7 @@ void c_OutputWS2811I2S::GetStatus (ArduinoJson::JsonObject& jsonStatus)
 } // GetStatus
 
 //----------------------------------------------------------------------------
-void IRAM_ATTR c_OutputWS2811I2S::ISR_StartNewDataFrame ()
+bool IRAM_ATTR c_OutputWS2811I2S::ISR_StartNewDataFrame ()
 {
     // DEBUG_START;
 
@@ -272,97 +251,140 @@ void IRAM_ATTR c_OutputWS2811I2S::ISR_StartNewDataFrame ()
     // DEBUG_V (String ("frame started on ") + String (OutputPortDefinition.gpios.data));
     INC_WS2811_I2S_DEBUG_COUNTER (FrameStarts);
 
-    FrameResetCurrentSliceCount  = FrameResetSliceCount;
+    FrameResetRemainingSliceCount  = FrameResetSliceCount;
     OutputWS2811I2S_FSM_State = c_OutputWS2811I2S::OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_FrameReset;
 
-    // set up for the next data byte
-    INC_WS2811_I2S_DEBUG_COUNTER (DataBytes);
-
-    c_OutputPixel::ISR_GetNextIntensityToSend (DataPattern);
-    DataPatternMask = 0x100; // one bit past the valid data.
-
-    ISR_SetUpNextDataToSend ();
-
+    return true;
     // DEBUG_END;
 } // StartNewDataFrame
 
 //----------------------------------------------------------------------------
-bool IRAM_ATTR c_OutputWS2811I2S::ISR_GetNextDataSlicesToSend (c_OutputI2S::I2S_Item_t * pDataToSend, uint32_t numSlices, c_OutputI2S::I2S_Item_t DefaultIntensitySliceData)
+void c_OutputWS2811I2S::SetDefaultDataValue (c_OutputI2S::I2S_Item_t DefaultIntensitySliceData)
+{
+    // DEBUG_START;
+
+    // DEBUG_V (String ("     SetDefaultDataValue:0x") + String (DefaultIntensitySliceData, HEX));
+    // DEBUG_V (String ("                 DataBit:0x") + String (DataBit, HEX));
+    // DEBUG_V (String ("             DataBitMask:0x") + String (DataBitMask, HEX));
+
+    OneBit.DataAsBytes[2] = DefaultIntensitySliceData | DataBit;
+    OneBit.DataAsBytes[3] = DefaultIntensitySliceData | DataBit;
+    OneBit.DataAsBytes[0] = DefaultIntensitySliceData | DataBit;
+    OneBit.DataAsBytes[1] = DefaultIntensitySliceData & DataBitMask;
+
+    ZeroBit.DataAsBytes[2] = DefaultIntensitySliceData | DataBit;
+    ZeroBit.DataAsBytes[3] = DefaultIntensitySliceData & DataBitMask;
+    ZeroBit.DataAsBytes[0] = DefaultIntensitySliceData & DataBitMask;
+    ZeroBit.DataAsBytes[1] = DefaultIntensitySliceData & DataBitMask;
+
+    // DEBUG_END;
+} // SetDefaultDataValue
+
+//----------------------------------------------------------------------------
+bool IRAM_ATTR c_OutputWS2811I2S::ISR_GetNextDataSlicesToSend (c_OutputI2S::I2S_Item_t * pDataToSend, uint32_t & numSlices, c_OutputI2S::I2S_Item_t DefaultIntensitySliceData)
 {
     bool MoreDataToSend = true;
-    INC_WS2811_I2S_DEBUG_COUNTER (GetDataSlices);
+    INC_WS2811_I2S_DEBUG_COUNTER (GetDataSlicesI);
 
-    // Place to build the next data slices to send
-    c_OutputI2S::I2S_Item_t CurrentData;
-    CurrentData = DefaultIntensitySliceData;
+    // NOTE: The data request is always uint32 aligned and is a multiple of uint32s long
 
-    while (numSlices > 0)
+    INC_WS2811_I2S_DEBUG_COUNTER (GetDataSlicesII);
+
+    switch (OutputWS2811I2S_FSM_State)
     {
-        switch (OutputWS2811I2S_FSM_State)
+        case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_FrameReset:
         {
-            case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_FrameReset:
-            {
-                INC_WS2811_I2S_DEBUG_COUNTER (FrameResetBitSlices);
+            INC_WS2811_I2S_DEBUG_COUNTER (FrameReset);
+            
+            // Send as many slices as we can to fill the output buffer with the default data value.  The output buffer is always aligned to a I2SDataAsUint_t boundary and the number of slices requested is always a multiple of the I2SDataAsUint_t size.  The FrameResetRemainingSliceCount is also a multiple of the I2SDataAsUint_t size, so we can fill the output buffer with a memset call.
+            uint NumSlicesToSend = min (FrameResetRemainingSliceCount, numSlices);
+            memset(pDataToSend, (DefaultIntensitySliceData & DataBitMask), NumSlicesToSend);
+            numSlices -= NumSlicesToSend;
+            pDataToSend += NumSlicesToSend;
+            FrameResetRemainingSliceCount -= NumSlicesToSend;
 
-                if (--FrameResetCurrentSliceCount == 0)
+            // do we need to send more slices?
+            if(FrameResetRemainingSliceCount > 0)
+            {
+                // come back to finish in the next buffer
+                INC_WS2811_I2S_DEBUG_COUNTER (FrameResetI);
+                break;
+            } // end if(FrameResetRemainingSliceCount > 0)
+
+            INC_WS2811_I2S_DEBUG_COUNTER (FrameResetII);
+
+            // align output to a bit boundary
+            uint NumEntriesToSendToAlignOutputToUint = min (uint(pDataToSend) & (sizeof(c_OutputI2S::I2SDataAsUint_t)-1), numSlices);
+            if(NumEntriesToSendToAlignOutputToUint)
+            {
+                INC_WS2811_I2S_DEBUG_COUNTER (FrameResetAlignments);
+
+                memset(pDataToSend, (DefaultIntensitySliceData & DataBitMask), NumEntriesToSendToAlignOutputToUint);
+                numSlices -= NumEntriesToSendToAlignOutputToUint;
+                pDataToSend += NumEntriesToSendToAlignOutputToUint;
+            } // end if(NumEntriesToSendToAlignOutputToUint)
+
+            // at this point, the output buffer pointer is aligned to a I2SDataAsUint_t boundary.
+
+            INC_WS2811_I2S_DEBUG_COUNTER (FrameResetDone);
+
+            // fall through to the send data state to send the first data pattern
+            OutputWS2811I2S_FSM_State = OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Data;
+
+        } // end case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_FrameReset
+
+        case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Data:
+        {
+            INC_WS2811_I2S_DEBUG_COUNTER (DataI);
+
+            uint NumBitsToSend = numSlices / sizeof (c_OutputI2S::I2SDataAsUint_t);
+
+            while (NumBitsToSend > 0)
+            {
+                INC_WS2811_I2S_DEBUG_COUNTER (DataII);
+
+                * ((c_OutputI2S::I2SDataAsUint_t*) pDataToSend) = (DataPattern & DataPatternMask) ? OneBit : ZeroBit;
+
+                --NumBitsToSend;
+                numSlices -= sizeof (c_OutputI2S::I2SDataAsUint_t);
+                pDataToSend += sizeof (c_OutputI2S::I2SDataAsUint_t);
+
+                DataPatternMask = DataPatternMask >> 1;
+
+                // did we just send the last bit of the current data pattern?
+                if (0 == DataPatternMask)
                 {
-                    OutputWS2811I2S_FSM_State = c_OutputWS2811I2S::OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_DataHigh;
-                }
-                
-                // send a low bit
-                CurrentData &= DataBitMask;
-                break;
-            }
+                    INC_WS2811_I2S_DEBUG_COUNTER (DataIII);
 
-            case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_DataHigh:
-            {
-                INC_WS2811_I2S_DEBUG_COUNTER (BitSliceHigh);
-                if (--HighBitCurrentSliceCount == 0)
-                {
-                    OutputWS2811I2S_FSM_State = c_OutputWS2811I2S::OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_DataLow;
-                }
+                    // try to get another data pattern to send
+                    if (!ISR_SetUpNextDataToSend ())
+                    {
+                        INC_WS2811_I2S_DEBUG_COUNTER (DataIV);
+                        // stop sending data bits
+                        OutputWS2811I2S_FSM_State = c_OutputWS2811I2S::OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle;
+                        MoreDataToSend = false;
+                        break;
+                    } // end if (!ISR_SetUpNextDataToSend ())
+                } // end new data pattern needed
+            } // end while (NumBitsToSend > 0)
 
-                // send a high bit
-                CurrentData |= DataBit;
-                break;
-            }
+            // come back when we get a new buffer to fill
+            break;
 
-            case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_DataLow:
-            {
-                INC_WS2811_I2S_DEBUG_COUNTER (BitSliceLow);
-                if (--LowBitCurrentSliceCount == 0)
-                {
-                    OutputWS2811I2S_FSM_State = OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_DataHigh;
-                    MoreDataToSend = ISR_SetUpNextDataToSend ();
-                }
+        } // end case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Data
 
-                CurrentData &= DataBitMask;
-                break;
-            }
+        case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle:
+        default:
+        {
+            // nothing to do. Just leave.
+            INC_WS2811_I2S_DEBUG_COUNTER (IdleSliceCount);
+            OutputWS2811I2S_FSM_State = c_OutputWS2811I2S::OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle;
+            MoreDataToSend = false;
+            break;
+        } // end default case
+    } // switch (CurrentFsmState)
 
-            case OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle:
-            {
-                CurrentData = DefaultIntensitySliceData;
-                MoreDataToSend = false;
-                break;
-            }
-
-            default:
-            {
-                CurrentData = DefaultIntensitySliceData;
-                OutputWS2811I2S_FSM_State = c_OutputWS2811I2S::OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle;
-
-                INC_WS2811_I2S_DEBUG_COUNTER (UnKnownFrameState);
-                break;
-            }
-        } // switch (CurrentFsmState)
-
-        // byte order in the data buffer is 2 3 0 1
-        * ( (c_OutputI2S::I2S_Item_t*) ( ( (uint32_t) (pDataToSend)) ^ 0x2)) = CurrentData;
-
-        --numSlices;
-        ++pDataToSend;
-    } // while (numSlices > 0)
+    INC_WS2811_I2S_DEBUG_COUNTER (GetDataSlicesIII);
 
     return MoreDataToSend;
 } // ISR_GetNextDataSlicesToSend
@@ -371,51 +393,30 @@ bool IRAM_ATTR c_OutputWS2811I2S::ISR_GetNextDataSlicesToSend (c_OutputI2S::I2S_
 bool IRAM_ATTR c_OutputWS2811I2S::ISR_SetUpNextDataToSend ()
 {
     // 1 bit of data has completed move to the next bit of data
-    DataPatternMask = DataPatternMask >> 1;
     bool MoreDataToSend = true;
 
     do // once
     {
         // do we need to set up the next data byte to send?
-        if (0 == DataPatternMask)
-        {
-            // entire data byte has been sent
-            INC_WS2811_I2S_DEBUG_COUNTER (DataByteEnd);
 
-            // is there another data byte to send?
-            if (false == c_OutputPixel::ISR_MoreDataToSend ())
-            {
-                // Frame is complete, set up for the next frame
-                INC_WS2811_I2S_DEBUG_COUNTER (FrameEnds);
-                MoreDataToSend = false;
-    
-                OutputWS2811I2S_FSM_State = OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle;
-                break;
-            }
-    
-            // there is more data to send in the current frame
-            INC_WS2811_I2S_DEBUG_COUNTER (DataBytes);
-    
-            // set up to output the next data byte
-            c_OutputPixel::ISR_GetNextIntensityToSend (DataPattern);
-            // next bit is MSBit
-            DataPatternMask = 0x80;
-        } // End of byte sent processing
-    
-        // more bits to send in the current data byte
-        INC_WS2811_I2S_DEBUG_COUNTER (DataBits);
-        if (DataPattern & DataPatternMask)
+        // is there another data byte to send?
+        if (false == c_OutputPixel::ISR_MoreDataToSend ())
         {
-            // send a one bit
-            HighBitCurrentSliceCount = OneHighBitSliceCount;
-            LowBitCurrentSliceCount  = OneLowBitSliceCount;
+            // Frame is complete, set up for the next frame
+            INC_WS2811_I2S_DEBUG_COUNTER (FrameEnds);
+            MoreDataToSend = false;
+
+            OutputWS2811I2S_FSM_State = OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle;
+            break;
         }
-        else
-        {
-            // send a zero bit
-            HighBitCurrentSliceCount = ZeroHighBitSliceCount;
-            LowBitCurrentSliceCount  = ZeroLowBitSliceCount;
-        } // End set up next bit to write to buffer
+    
+        // there is more data to send in the current frame
+        INC_WS2811_I2S_DEBUG_COUNTER (DataByteCount);
+
+        // set up to output the next data byte
+        c_OutputPixel::ISR_GetNextIntensityToSend (DataPattern);
+        // next bit is MSBit
+        DataPatternMask = 0x80;
 
     } while (false); // do once
 
@@ -427,6 +428,9 @@ void c_OutputWS2811I2S::PauseOutput (bool State)
 {
     // DEBUG_START;
 
+    c_OutputWS2811::PauseOutput (State);
+    I2Sdriver->EnableOutput (OutputPortDefinition.PortId, !State);
+
     // DEBUG_V (String ("PortId: ") + String (OutputPortDefinition.PortId));
     // DEBUG_V (String (" New State: ") + String (State));
     // DEBUG_V (String (" Old State: ") + String (IsPaused ()));
@@ -435,8 +439,6 @@ void c_OutputWS2811I2S::PauseOutput (bool State)
         // DEBUG_V ("Currently Paused, Make sure we are ready to start at the beginning of the next frame");
         OutputWS2811I2S_FSM_State = OutputWS2811I2S_FSM_States::_OutputWS2811I2S_FSM_State_Idle;
     }
-    c_OutputWS2811::PauseOutput (State);
-    I2Sdriver->SetOutputState (OutputPortDefinition.PortId, !State);
 
     // DEBUG_END;
 } // PauseOutput

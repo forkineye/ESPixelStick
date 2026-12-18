@@ -286,13 +286,6 @@ void c_FPPDiscovery::ProcessReceivedUdpPacket (AsyncUDPPacket & UDPpacket)
 
     do // once
     {
-        // We're in an upload, can't be bothered
-        if (inFileUpload)
-        {
-            // DEBUG_V ("In Upload, Ignore message");
-            break;
-        }
-
         FPPPacket* fppPacket = reinterpret_cast<FPPPacket*>(UDPpacket.data ());
         // DEBUG_V (String ("Received UDP packet from: ") + UDPpacket.remoteIP ().toString ());
         // DEBUG_V (String ("                 Sent to: ") + UDPpacket.localIP ().toString ());
@@ -945,11 +938,9 @@ void c_FPPDiscovery::ProcessFile (
             break;
         }
 
-        uint32_t ContentLength = 0;
-        if(request->hasHeader(F("Content-Length")))
-        {
-            ContentLength = atoi (request->getHeader(F("Content-Length"))->value().c_str());
-        }
+        // ContentLength is the size of the file when the caller knows it (a raw body), and 0 when it does not:
+        // the Content-Length header of a multipart upload also counts the framing around the file, so it
+        // cannot be compared with the bytes of the file that arrive.
 
         // DEBUG_V (String ("         name: ") + filename);
         // DEBUG_V (String ("        index: ") + String (index));
@@ -967,14 +958,12 @@ void c_FPPDiscovery::ProcessFile (
             }
             // DEBUG_V (String ("         name: ") + filename);
             // DEBUG_V(String("Current CPU ID: ") + String(xPortGetCoreID()));
-            // DEBUG_V("wait for the player to become idle");
             // DEBUG_V (String ("ContentLength: ") + String (ContentLength));
-            // DEBUG_V("Stop Input");
-            StopPlaying();
             inFileUpload = true;
             SafeStrncpy(UploadFileName, filename.c_str(), sizeof(UploadFileName));
-            InputMgr.SetOperationalState(false);
-            OutputMgr.PauseOutputs(true);
+            // a connection that closes before the last chunk never delivers a final chunk: clean up then
+            pUploadRequest = request;
+            request->onDisconnect ([this, request] () { UploadConnectionClosed (request); });
         }
         else if(!String(UploadFileName).equals(filename))
         {
@@ -988,6 +977,30 @@ void c_FPPDiscovery::ProcessFile (
             // DEBUG_V("New file starting. Aborting: '" + String(UploadFileName) + "' and starting '" + filename + "'");
             FileMgr.AbortSdFileUpload();
             SafeStrncpy(UploadFileName, filename.c_str(), sizeof(UploadFileName));
+            pUploadRequest = request;
+            request->onDisconnect ([this, request] () { UploadConnectionClosed (request); });
+        }
+
+        if (0 == index)
+        {
+            // The upload buffers its data in the end of the output buffer when the configured outputs leave enough of
+            // it free, and the show keeps running. Otherwise it takes the whole buffer, as it always did: FileMgr pauses
+            // the outputs and the inputs for it and puts them back when the upload is over, complete or not. The player
+            // has to be gone before the first chunk lands in its buffer. Decided for every file, so a file that
+            // replaces an upload in progress gets its own decision.
+            if (FileMgr.SdFileUploadStopsOutputs ())
+            {
+                // DEBUG_V("wait for the player to become idle");
+                StopPlaying ();
+            }
+        }
+
+        if (final && InputFPPRemote && InputFPPRemote->IsPlayingFile (String (UploadFileName)))
+        {
+            // the copy being played is about to be replaced: close it before the rename; the new one starts on the
+            // master's next SYNC. The input's own StopPlaying, not this class's wrapper: the wrapper only acts
+            // in FPP remote mode, and a locally configured sequence has the file open just the same.
+            InputFPPRemote->StopPlaying ();
         }
 
         // DEBUG_V("Write the file block");
@@ -1002,18 +1015,7 @@ void c_FPPDiscovery::ProcessFile (
         // DEBUG_V();
         if (final || writeFailed)
         {
-            inFileUpload = false;
-            memset(UploadFileName, 0x0, sizeof(UploadFileName));
-            writeFailed = false;
-            OutputMgr.ClearBuffer();
-            InputMgr.SetOperationalState(true);
-            OutputMgr.PauseOutputs(false);
-            FeedWDT();
-            SafeDelay(1000);
-            FeedWDT();
-            // DEBUG_V("Allow file to play");
-            String temp = String(UploadFileName);
-            StartPlaying(temp, 0.0);
+            UploadEnded ();
         }
 
     } while (false);
@@ -1021,6 +1023,33 @@ void c_FPPDiscovery::ProcessFile (
     // DEBUG_END;
 
 } // ProcessFile
+
+//-----------------------------------------------------------------------------
+// The connection carrying an upload closed before the last chunk of the file arrived.
+void c_FPPDiscovery::UploadConnectionClosed (AsyncWebServerRequest * request)
+{
+    if (inFileUpload && (request == pUploadRequest))
+    {
+        logcon (String (F ("Upload File: '")) + UploadFileName + F ("' connection closed before the end of the file"));
+        FileMgr.AbortSdFileUpload ();
+        UploadEnded ();
+    }
+} // UploadConnectionClosed
+
+//-----------------------------------------------------------------------------
+// The upload is over, complete or not. FileMgr has put back whatever it took from the outputs and the inputs by
+// now; a sequence the master is playing starts again on its next SYNC.
+void c_FPPDiscovery::UploadEnded ()
+{
+    // DEBUG_START;
+
+    inFileUpload = false;
+    pUploadRequest = nullptr;
+    memset(UploadFileName, 0x0, sizeof(UploadFileName));
+    writeFailed = false;
+
+    // DEBUG_END;
+} // UploadEnded
 
 //-----------------------------------------------------------------------------
 void c_FPPDiscovery::ProcessBody (
@@ -1073,7 +1102,7 @@ void c_FPPDiscovery::ProcessBody (
 
         } // end 0 == index
 
-        ProcessFile (request, UploadFileName, index, data, len, (total <= (index + len)), 0);
+        ProcessFile (request, UploadFileName, index, data, len, (total <= (index + len)), total);
 
     } while (false);
 
@@ -1166,6 +1195,15 @@ void c_FPPDiscovery::GetSysInfoJSON (JsonObject & jsonResponse)
     // JsonWrite(jsonResponse, F ("zip"),          false);
 #endif // def SUPPORT_UNZIP
 
+#ifdef SUPPORT_FSEQ_CONVERT
+    // The compressions of an FSEQ V2 file that this controller converts by itself once the file is on the card.
+    // A sequencer that knows this key can send the compressed sequence as it is, in place of a zip archive or of
+    // the uncompressed file.
+    JsonArray jsonFseqCompression = jsonResponse[F ("fseqCompression")].to<JsonArray> ();
+    jsonFseqCompression.add (F ("zstd"));
+    jsonFseqCompression.add (F ("zlib"));
+#endif // def SUPPORT_FSEQ_CONVERT
+
     JsonObject jsonResponseUtilization = jsonResponse[F ("Utilization")].to<JsonObject> ();
     // FPP shows this field as the percentage of memory in use
 #ifdef ARDUINO_ARCH_ESP8266
@@ -1233,7 +1271,8 @@ void c_FPPDiscovery::GetStatusJSON (JsonObject & JsonData, bool adv)
     JsonWrite(JsonData, F ("fppd"),           F ("running"));
     JsonWrite(JsonData, F ("current_song"),   emptyString);
 
-    if (false == PlayingFile())
+    // a player that is waiting for its sequence to open has no file name yet: that is still idle
+    if ((false == PlayingFile()) || (false == InputFPPRemote->HasFileName ()))
     {
         JsonWrite(JsonData, CN_current_sequence,   emptyString);
         JsonWrite(JsonData, CN_playlist,           emptyString);
@@ -1498,13 +1537,6 @@ void c_FPPDiscovery::StartPlaying (String & FileName, float SecondsElapsed)
         if (!IsEnabled)
         {
             // DEBUG_V ("Not Enabled");
-            break;
-        }
-        // DEBUG_V (emptyString);
-
-        if (inFileUpload)
-        {
-            // DEBUG_V ("Uploading");
             break;
         }
         // DEBUG_V (emptyString);

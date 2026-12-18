@@ -122,7 +122,7 @@ void c_OutputUCS1903Rmt::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     c_OutputUCS1903::GetStatus (jsonStatus);
     Rmt.GetStatus (jsonStatus);
     #ifdef UCS1903_RMT_DEBUG_COUNTERS
-    JsonObject JsonCounters = jsonStatus["JsonCounters"].to<JsonObject>();
+    JsonObject JsonCounters = jsonStatus["OutputUCS1903Rmt"].to<JsonObject>();
     JsonWrite(JsonCounters, "GetNextBit",  RmtDebugCounters.GetNextBit);
     JsonWrite(JsonCounters, "FrameStarts", RmtDebugCounters.FrameStarts);
     JsonWrite(JsonCounters, "FrameEnds",   RmtDebugCounters.FrameEnds);

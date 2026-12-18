@@ -26,6 +26,9 @@
 #include "output/OutputMgr.hpp"
 #include "input/InputMgr.hpp"
 #include "UnzipFiles.hpp"
+#include "FseqConverter.hpp"
+#include "service/FPPDiscovery.h"
+#include "WebMgr.hpp"
 
 SdFs sd;
 const int8_t DISABLE_CS_PIN = -1;
@@ -44,11 +47,40 @@ char XlateFileMode[3] = { CN_r[0], CN_w[0], CN_w[0] };
 oflag_t XlateFileMode[3] = { O_READ , O_WRITE | O_CREAT, O_WRITE | O_APPEND };
 #endif // def SIMULATE_SD
 
+// An upload is written under its final name plus this suffix and renamed when it is complete, so the previous
+// copy stays in place until then and a transfer that breaks off leaves nothing under the real name.
+static const char UploadTempSuffix[] = ".upload";
+// How often the directory entry of a file being uploaded is brought up to date on the card.
+static const uint32_t UploadSyncIntervalBytes = 64 * 1024;
+// An upload buffers its data in the end of the output buffer that no configured output uses, so the show keeps
+// running while the file arrives. With fewer whole sectors than this back there, the upload takes the whole
+// output buffer instead and the outputs pause, as they always did.
+#ifndef UPLOAD_KEEP_PLAYING_MIN_BYTES
+#   define UPLOAD_KEEP_PLAYING_MIN_BYTES (2 * SD_BLOCK_SIZE)
+#endif // ndef UPLOAD_KEEP_PLAYING_MIN_BYTES
+#ifndef UPLOAD_TAIL_MAX_BYTES
+#   define UPLOAD_TAIL_MAX_BYTES MAX_SD_BUFFER_SIZE
+#endif // ndef UPLOAD_TAIL_MAX_BYTES
+// The segments of an upload sit in the heap until the receive callback has consumed them, and more of them
+// queue up while the player uses the time between them: inside the callback the free heap runs up to about
+// 5 KB below what it was when the upload started. With less than this free at the start, the show stops for
+// the upload as it always did, so that the heap stays above the floors the rest of the firmware counts on.
+#ifndef UPLOAD_KEEP_PLAYING_MIN_HEAP
+#   define UPLOAD_KEEP_PLAYING_MIN_HEAP (9 * 1024)
+#endif // ndef UPLOAD_KEEP_PLAYING_MIN_HEAP
+static const uint32_t UploadKeepPlayingMinBytes = UPLOAD_KEEP_PLAYING_MIN_BYTES;
+static const uint32_t UploadKeepPlayingMinHeap  = UPLOAD_KEEP_PLAYING_MIN_HEAP;
+
 #ifdef SUPPORT_FTP
 #include <SimpleFTPServer.h>
 FtpServer   ftpSrv;
 
 //-----------------------------------------------------------------------------
+static const uint32_t FileConvertQuietMs = 45000;      ///< how long nothing may be uploading or playing before the reboot that converts waiting files
+static const uint32_t FileConvertFtpIdleMs = 600000;   ///< an FTP session without a sign of life for this long no longer holds the reboot off
+static const uint32_t FileConvertRebootLoops = 10000;  ///< loop() passes between the reboot request and the reboot, so that a DelayReboot() of somebody else can still hold it off
+static const uint32_t FseqListRebuildDelayMs = 1000;   ///< how long Poll() waits after an FTP change before rebuilding the list
+
 void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalSpace)
 {
     FeedWDT();
@@ -56,6 +88,7 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
     {
         case FTP_CONNECT:
         {
+            FileMgr.SetFtpSessionOpen(true);
             InputMgr.SetOperationalState(false);
             LOG_PORT.println(F("FTP: Connected!"));
             break;
@@ -63,6 +96,16 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
 
         case FTP_DISCONNECT:
         {
+            // The library reports uploads and deletes, not renames: look at the card once more. Only after a real
+            // session: the library also reports a disconnect whenever the server is stopped.
+            if (FileMgr.IsFtpSessionOpen ())
+            {
+                FileMgr.RequestFseqListRebuild ();
+            }
+            // A rebuild requested by this session runs now, while the inputs are still paused for the
+            // session and the data connection is gone, rather than a second later with the show running.
+            FileMgr.ServePendingFseqListRebuild (true);
+            FileMgr.SetFtpSessionOpen(false);
             InputMgr.SetOperationalState(true);
             LOG_PORT.println(F("FTP: Disconnected!"));
             break;
@@ -70,8 +113,11 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
 
         case FTP_FREE_SPACE_CHANGE:
         {
-            FileMgr.BuildFseqList(false);
-            LOG_PORT.printf("FTP: Free space change, free %u of %u! Rebuilding FSEQ file list\n", freeSpace, totalSpace);
+            // Not here: this runs inside the library's transfer handling while the data connection
+            // and its buffers are still alive, and the rebuild's file open then runs out of heap on
+            // an ESP8266. Poll() does it a second from now, when the transfer has been torn down.
+            FileMgr.RequestFseqListRebuild();
+            LOG_PORT.println (F ("FTP: Free space change. Rebuilding FSEQ file list"));
             break;
         }
 
@@ -87,11 +133,16 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
 void ftp_transferCallback(FtpTransferOperation ftpOperation, const char* name, uint32_t transferredSize)
 {
     FeedWDT();
+    FileMgr.NoteFtpActivity();
     switch (ftpOperation)
     {
         case FTP_UPLOAD_START:
         {
             LOG_PORT.println(String(F("FTP: Start Uploading '")) + name + "'");
+#ifdef SUPPORT_FSEQ_CONVERT
+            // a new file under this name: what the converter has on record about the old one is void
+            c_FseqConverter::ForgetFile(String(name));
+#endif // def SUPPORT_FSEQ_CONVERT
             // size_t free = heap_caps_get_largest_free_block(0x1800);
             // LOG_PORT.printf("heap: 0x%x\n", free);
             break;
@@ -167,6 +218,60 @@ c_FileMgr::~c_FileMgr ()
 
 //-----------------------------------------------------------------------------
 ///< Start the module
+#ifdef SUPPORT_BOOT_TRACE
+//-----------------------------------------------------------------------------
+// Debug aid: append one line to /boottrace.txt. Begin() keeps the previous boot's file as
+// /boottrace.prev. Read them with GET /conf/boottrace.txt and GET /conf/boottrace.prev.
+//
+// LittleFS.open() allocates the file object and its cache with a plain new, which is fatal on the
+// ESP8266 when it fails, and a trace line is wanted most when the heap is at its worst. A line is
+// only written while a block of BootTraceHeapReserve bytes is free; what was skipped is counted
+// and reported with the next line that gets through.
+static const uint32_t BootTraceHeapReserve  = 1024;
+static uint32_t       BootTraceLinesSkipped = 0;
+
+bool c_FileMgr::BootTraceCanWrite ()
+{
+#ifdef ARDUINO_ARCH_ESP8266
+    return ESP.getMaxFreeBlockSize () >= BootTraceHeapReserve;
+#else
+    return ESP.getMaxAllocHeap () >= BootTraceHeapReserve;
+#endif // def ARDUINO_ARCH_ESP8266
+} // BootTraceCanWrite
+
+void c_FileMgr::BootTrace (const char * Stage)
+{
+    if (!BootTraceCanWrite ())
+    {
+        BootTraceLinesSkipped++;
+        return;
+    }
+
+    fs::File TraceFile = LittleFS.open ("/boottrace.txt", "a");
+    if (TraceFile)
+    {
+        if (TraceFile.size () < 6000)
+        {
+            if (BootTraceLinesSkipped)
+            {
+                TraceFile.print (millis ());
+                TraceFile.print (F (" ms heap "));
+                TraceFile.print (ESP.getFreeHeap ());
+                TraceFile.print (F (" trace lines skipped while the heap was short: "));
+                TraceFile.println (BootTraceLinesSkipped);
+                BootTraceLinesSkipped = 0;
+            }
+            TraceFile.print (millis ());
+            TraceFile.print (F (" ms heap "));
+            TraceFile.print (ESP.getFreeHeap ());
+            TraceFile.print (' ');
+            TraceFile.println (Stage);
+        }
+        TraceFile.close ();
+    }
+} // BootTrace
+#endif // def SUPPORT_BOOT_TRACE
+
 void c_FileMgr::Begin ()
 {
     // DEBUG_START;
@@ -187,6 +292,15 @@ void c_FileMgr::Begin ()
         #endif // def ARDUINO_ARCH_ESP32
 
         listDir (LittleFS, String ("/"), 3);
+#ifdef SUPPORT_BOOT_TRACE
+        LittleFS.remove ("/boottrace.prev");
+        LittleFS.rename ("/boottrace.txt", "/boottrace.prev");
+#   ifdef ARDUINO_ARCH_ESP8266
+        BootTrace ((String (F ("boot, reset reason: ")) + ESP.getResetReason () + F (" | ") + ESP.getResetInfo ()).c_str ());
+#   else
+        BootTrace ("boot");
+#   endif // def ARDUINO_ARCH_ESP8266
+#endif // def SUPPORT_BOOT_TRACE
 
         // StartSdCard();
 
@@ -214,6 +328,22 @@ void c_FileMgr::StartSdCard ()
         RequestReboot(Reason, 1, true);
     }
     #endif // def SUPPORT_UNZIP
+
+    #ifdef SUPPORT_FSEQ_CONVERT
+    // Sequences that arrived compressed are rewritten uncompressed once, here, while nothing else is running.
+    if (SdCardInstalled)
+    {
+        FeedWDT();
+        c_FseqConverter * Converter = new c_FseqConverter();
+        Converter->Run();
+        if (Converter->DidWork())
+        {
+            // the list was built before the conversion
+            BuildFseqList(false);
+        }
+        delete Converter;
+    }
+    #endif // def SUPPORT_FSEQ_CONVERT
 
     // DEBUG_END;
 } // StartSdCard
@@ -266,9 +396,127 @@ void c_FileMgr::Poll()
         FeedWDT();
         ftpSrv.handleFTP();
     }
+    else
+    {
+        // no server, no session
+        FtpSessionOpen = false;
+    }
 #endif // def SUPPORT_FTP
+
+    ServePendingFseqListRebuild (false);
+    PollFileConversion ();
     // xDEBUG_END;
  } // Poll
+
+//-----------------------------------------------------------------------------
+/* True while something is going on that a reboot would cut off: an upload over HTTP or FTP, a list rebuild that is
+   due, a show (played from the card in any mode, streamed, or an effect), a configuration that waits to be saved,
+   or a firmware update.
+*/
+bool c_FileMgr::IsBusyForFileConversion ()
+{
+    // xDEBUG_START;
+
+    bool Response = (INVALID_FILE_HANDLE != fsUploadFileHandle) || FseqListRebuildRequested;
+
+    // a session that has shown no sign of life for a long time has lost its client
+    Response |= FtpSessionOpen && !FtpSessionIdleTimer.IsExpired ();
+    Response |= FPPDiscovery.PlayingAfile ();
+    Response |= InputMgr.InputDataIsArriving ();
+    Response |= ConfigSaveNeeded;
+    Response |= WebMgr.FirmwareUpdateIsArriving ();
+
+    // xDEBUG_END;
+    return Response;
+} // IsBusyForFileConversion
+
+//-----------------------------------------------------------------------------
+/* Compressed sequences and zip archives are processed when the card starts, so they need a reboot after they
+   arrive. Nobody should have to remember it: once files are waiting and nothing has been uploading or playing
+   for a while, take the reboot. A sequencer that sends one file after another keeps pushing the moment out.
+*/
+void c_FileMgr::PollFileConversion ()
+{
+    // xDEBUG_START;
+
+    do // once
+    {
+        if (ConvertRebootRequested)
+        {
+            // On its way. Nothing is held here: with a reboot pending the inputs and outputs stand still, so
+            // holding it would leave the device dark instead of letting something run.
+            break;
+        }
+
+        bool Waiting = (0 != NumFilesToConvert);
+#ifdef SUPPORT_UNZIP
+        Waiting |= FoundZipFile;
+#endif // def SUPPORT_UNZIP
+        if (!Waiting || !ConvertRebootArmed || RebootInProgress ())
+        {
+            ConvertQuietCounting = false;
+            break;
+        }
+
+        if (IsBusyForFileConversion () || !ConvertQuietCounting)
+        {
+            // busy, or the first look since the files arrived: the quiet time starts now
+            ConvertQuietTimer.StartTimer (FileConvertQuietMs, false);
+            ConvertQuietCounting = true;
+            break;
+        }
+
+        if (!ConvertQuietTimer.IsExpired ())
+        {
+            break;
+        }
+
+        ConvertRebootArmed     = false;
+        ConvertRebootRequested = true;
+        String Reason = F ("Restarting to");
+        if (0 != NumFilesToConvert)
+        {
+            Reason += String (F (" convert ")) + String (NumFilesToConvert) + F (" compressed sequence file(s)");
+        }
+#ifdef SUPPORT_UNZIP
+        if (FoundZipFile)
+        {
+            Reason += String ((0 != NumFilesToConvert) ? F (" and") : F ("")) + F (" unpack the uploaded archive");
+        }
+#endif // def SUPPORT_UNZIP
+        logcon (Reason);
+        // Not at once: a configuration upload that starts in this very pass holds the reboot off with its own
+        // DelayReboot(), and the configuration save at the end of loop() gets its turn.
+        RequestReboot (Reason, FileConvertRebootLoops);
+    } while (false);
+
+    // xDEBUG_END;
+} // PollFileConversion
+
+//-----------------------------------------------------------------------------
+void c_FileMgr::ServePendingFseqListRebuild (bool Now)
+{
+    // not while an HTTP upload is in flight: that path rebuilds the list itself when it is done
+    if (FseqListRebuildRequested && (INVALID_FILE_HANDLE == fsUploadFileHandle) &&
+        (Now || FseqListRebuildTimer.IsExpired ()))
+    {
+        FseqListRebuildRequested = false;
+        BuildFseqList(false);
+    }
+} // ServePendingFseqListRebuild
+
+//-----------------------------------------------------------------------------
+void c_FileMgr::RequestFseqListRebuild ()
+{
+    FseqListRebuildTimer.StartTimer (FseqListRebuildDelayMs, false);
+    FseqListRebuildRequested = true;
+} // RequestFseqListRebuild
+
+//-----------------------------------------------------------------------------
+void c_FileMgr::NoteFtpActivity ()
+{
+    FtpSessionIdleTimer.StartTimer (FileConvertFtpIdleMs, false);
+} // NoteFtpActivity
 
 //-----------------------------------------------------------------------------
 bool c_FileMgr::SetConfig (JsonObject & json)
@@ -379,6 +627,33 @@ void c_FileMgr::GetStatus (JsonObject& json)
     json[F ("used")] = LittleFS.usedBytes ();
 #endif // def ARDUINO_ARCH_ESP32
 
+    bool Waiting = (0 != NumFilesToConvert);
+#ifdef SUPPORT_UNZIP
+    Waiting |= FoundZipFile;
+#endif // def SUPPORT_UNZIP
+    if (Waiting)
+    {
+        // Sequences that wait for the reboot that processes them, or with a count of 0 an archive, their size on
+        // the card, and the seconds until it is taken. -1: no reboot is planned, the files are processed at the next one. -2: one is planned
+        // and held off for as long as the device is busy, which on a device that always shows something is forever.
+        JsonObject jsonConvert = json[F ("fseqconvert")].to<JsonObject> ();
+        int32_t    Seconds     = ConvertRebootRequested ? 0 : -1;
+        if (ConvertRebootArmed && !ConvertRebootRequested)
+        {
+            if (IsBusyForFileConversion ())
+            {
+                Seconds = -2;
+            }
+            else if (ConvertQuietCounting)
+            {
+                Seconds = int32_t (ConvertQuietTimer.GetTimeRemaining () / 1000);
+            }
+        }
+        JsonWrite (jsonConvert, F ("count"),   NumFilesToConvert);
+        JsonWrite (jsonConvert, F ("kb"),      FilesToConvertKB);
+        JsonWrite (jsonConvert, F ("seconds"), Seconds);
+    }
+
     // DEBUG_END;
 
 } // GetConfig
@@ -441,6 +716,7 @@ void c_FileMgr::SetSpiIoPins ()
     #endif // def DEFAULT_SD_POWER_PIN
 
     FsDateTime::setCallback(dateTime);
+    BOOT_TRACE ("sd start");
 #ifdef ARDUINO_ARCH_ESP32
     // DEBUG_V();
     try
@@ -517,6 +793,7 @@ void c_FileMgr::SetSpiIoPins ()
         else
         {
             // DEBUG_V("SdCardInstalled = true");
+            BOOT_TRACE ("sd ok");
             SdCardInstalled = true;
             // DEBUG_V();
             SetSdSpeed ();
@@ -528,7 +805,14 @@ void c_FileMgr::SetSpiIoPins ()
         }
 
         // DEBUG_V();
+#ifdef SUPPORT_BOOT_TRACE
+        if (!SdCardInstalled) { BootTrace ("sd absent or failed"); }
+        uint32_t ListStartTime = millis ();
+#endif // def SUPPORT_BOOT_TRACE
         BuildFseqList(true);
+#ifdef SUPPORT_BOOT_TRACE
+        BootTrace ((String (F ("sd setup done, file list built in ")) + String (millis () - ListStartTime) + F (" ms")).c_str ());
+#endif // def SUPPORT_BOOT_TRACE
         // DEBUG_V();
     }
 #ifdef ARDUINO_ARCH_ESP32
@@ -854,7 +1138,7 @@ bool c_FileMgr::SaveFlashFile(const String &FileName, JsonDocument &FileData)
     // Writing it would replace a good configuration file with a broken one, so keep the old file.
     if (FileData.overflowed() || FileData.isNull())
     {
-        logcon(String(CN_stars) + CfgFileMessagePrefix + String(F("not saved: the configuration document is incomplete (out of memory).")) + CN_stars);
+        logcon(String(CN_stars) + CfgFileMessagePrefix + String(F("not saved: the document is incomplete due to an out of memory error.")) + CN_stars);
         return Response;
     }
 
@@ -891,6 +1175,9 @@ bool c_FileMgr::SaveFlashFile(const String & FileName, uint32_t index, uint8_t *
 {
     // DEBUG_START;
     bool Response = false;
+
+    // a configuration file is arriving in pieces: the quiet time before a reboot to convert files starts over
+    ConvertQuietCounting = false;
 
     String CfgFileMessagePrefix = String(CN_Configuration_File_colon) + "'" + FileName + "' ";
     // DEBUG_V(String("CfgFileMessagePrefix: ") + CfgFileMessagePrefix);
@@ -1159,19 +1446,25 @@ void c_FileMgr::DeleteSdFile (const String & FileName)
 #ifdef SIMULATE_SD
     String NewFilename = String(CN_slashsdslash) + FileName;
     DeleteFlashFile(NewFilename);
+    BuildFseqList(false);
 #else
     LockSd();
-    bool FileExists = ESP_SD.exists (FileName);
+    bool Removed = ESP_SD.remove (FileName);
     UnLockSd();
-    if (FileExists)
+    // nothing deleted (the file was not there) means nothing to rebuild
+    if (Removed)
     {
-        // DEBUG_V (String ("Deleting '") + FileName + "'");
-        LockSd();
-        ESP_SD.remove (FileName);
-        UnLockSd();
+#ifdef SUPPORT_FSEQ_CONVERT
+        c_FseqConverter::ForgetFile(FileName);
+#endif // def SUPPORT_FSEQ_CONVERT
+        BuildFseqList(false);
+        // the leftover of an upload that failed made no room worth a reboot
+        if (!FileName.endsWith (UploadTempSuffix))
+        {
+            NoteCardRoomChanged();
+        }
     }
 #endif // def SIMULATE_SD
-    BuildFseqList(false);
 
     // DEBUG_END;
 
@@ -1182,7 +1475,7 @@ void c_FileMgr::DescribeSdCardToUser ()
 {
     // DEBUG_START;
 
-    logcon (String (F ("SD Card Size: ")) + int64String (SdCardSize) + "Bytes");
+    logcon (String (F ("SD Card Size: ")) + int64String (SdCardSize) + " Bytes");
 /*
     // DEBUG_V("Open Root");
     FsFile root;
@@ -1393,6 +1686,7 @@ bool c_FileMgr::OpenSdFile (const String & _FileName, FileMode Mode, FileId & Fi
         if (!SdCardInstalled)
         {
             // no SD card is installed
+            BOOT_TRACE ((String (F ("open: no card for ")) + FileName).c_str ());
             FileHandle = INVALID_FILE_HANDLE;
             break;
         }
@@ -1404,9 +1698,14 @@ bool c_FileMgr::OpenSdFile (const String & _FileName, FileMode Mode, FileId & Fi
         if (FileMode::FileRead == Mode)
         {
             // DEBUG_V (String("Read mode"));
-            if (false == ESP_SD.exists (FileName))
+            // under the card lock: on the ESP32 an upload may be writing from another task right now
+            LockSd();
+            bool FileExists = ESP_SD.exists (FileName);
+            UnLockSd();
+            if (false == FileExists)
             {
                 logcon (String (F ("ERROR: Cannot find '")) + FileName + F ("' for reading. File does not exist."));
+                BOOT_TRACE ((String (F ("open: not found ")) + FileName).c_str ());
                 break;
             }
         }
@@ -1451,6 +1750,7 @@ bool c_FileMgr::OpenSdFile (const String & _FileName, FileMode Mode, FileId & Fi
             if (!FileList[FileListIndex].IsOpen)
             {
                 logcon(String(F("ERROR: Could not open '")) + FileName + F("'."));
+                BOOT_TRACE ((String (F ("open: failed ")) + FileName).c_str ());
                 // release the file list entry
                  // DEBUG_FILE_HANDLE (FileHandle);
                 FileList[FileListIndex].IsOpen = false;
@@ -1631,14 +1931,13 @@ void c_FileMgr::CloseSdFile (FileId& FileHandle)
         FileList[FileListIndex].IsOpen = false;
         FileList[FileListIndex].handle = INVALID_FILE_HANDLE;
 
-        if (nullptr != FileList[FileListIndex].buffer.DataBuffer)
+        if (FileList[FileListIndex].IsOutputBufferTail)
         {
-            if(FileList[FileListIndex].buffer.DataBuffer != OutputMgr.ISR_GetBufferAddress())
-            {
-                // only free the buffer if it is not malloc'd
-                free(FileList[FileListIndex].buffer.DataBuffer);
-            }
+            // give the end of the output buffer back
+            OutputMgr.ReleaseBufferTail ();
+            FileList[FileListIndex].IsOutputBufferTail = false;
         }
+        // the buffer is borrowed from the output buffer (all of it or its end), never owned
         FileList[FileListIndex].buffer.DataBuffer = nullptr;
         FileList[FileListIndex].buffer.size = 0;
         FileList[FileListIndex].buffer.offset = 0;
@@ -1738,55 +2037,52 @@ uint64_t c_FileMgr::WriteSdFileBuf (const FileId& FileHandle, byte* FileData, ui
         }
         else // buffered mode
         {
-            // DEBUG_V("Using buffers");
-            // DEBUG_V(String("     NumBytesInSourceBuffer: ") + String(NumBytesInSourceBuffer));
-            uint64_t SpaceRemaining = FileList[FileListIndex].buffer.size - FileList[FileListIndex].buffer.offset;
-            // DEBUG_V(String("             SpaceRemaining: ") + String(SpaceRemaining));
-
-            if(ForceWriteToSD ||
-                  (NumBytesInSourceBuffer &&
-                  (SpaceRemaining < NumBytesInSourceBuffer)))
+            // A keep-playing upload lives behind the configured channels. If the output configuration grew
+            // under it, the next chunk would land on pixels and pixel data would overwrite file bytes: stop
+            // here, at the first chunk, not at the next flush.
+            if (FileList[FileListIndex].IsOutputBufferTail &&
+                (OutputMgr.GetBufferTailSize () < FileList[FileListIndex].buffer.size))
             {
-                // DEBUG_V("Write out the buffer");
-                // delay(20);
-                // DEBUG_V(String("       BytesToBeWrittenToSD: ") + String(FileList[FileListIndex].buffer.offset));
-                FeedWDT();
-                LockSd();
-                uint64_t WroteToSdSize = FileList[FileListIndex].fsFile.write(FileList[FileListIndex].buffer.DataBuffer, FileList[FileListIndex].buffer.offset);
-                FileList[FileListIndex].fsFile.flush();
-                UnLockSd();
-                SafeDelay(30);
-                FeedWDT();
-                // DEBUG_V(String("                     offset: ") + String(FileList[FileListIndex].buffer.offset));
-                // DEBUG_V(String("              WroteToSdSize: ") + String(WroteToSdSize));
-                if(FileList[FileListIndex].buffer.offset != WroteToSdSize)
-                {
-                    logcon (String("WriteSdFileBuf:ERROR:SD Write Failed. Tried to write: ") +
-                            String(FileList[FileListIndex].buffer.offset) +
-                            " bytes. Actually wrote: " + String(WroteToSdSize))
-                    NumBytesWrittenToDestBuffer = 0;
-                    break;
-                } // end write failed
-                // reset the buffer
-                FileList[FileListIndex].buffer.offset = 0;
-                // DEBUG_V(String("                 New offset: ") + String(FileList[FileListIndex].buffer.offset));
-                ForceWriteToSD = false;
+                logcon (F ("WriteSdFileBuf:ERROR:The output configuration changed during the upload"));
+                NumBytesWrittenToDestBuffer = 0;
+                break;
             }
 
-            if(NumBytesInSourceBuffer)
+            // Fill the buffer and write it only when it is full, so that every write to the card is one whole,
+            // sector aligned buffer. A call with no data writes whatever is pending (the end of an upload).
+            uint8_t * pSource   = FileData;
+            uint64_t  BytesLeft = NumBytesInSourceBuffer;
+            bool      Failed    = false;
+            do
             {
-                // DEBUG_V(String("                    Writing ") + String(NumBytesInSourceBuffer) + " bytes to the buffer");
-                // DEBUG_V(String("                     offset: ") + String(FileList[FileListIndex].buffer.offset));
-                memcpy(&(FileList[FileListIndex].buffer.DataBuffer[FileList[FileListIndex].buffer.offset]), FileData, NumBytesInSourceBuffer);
+                uint64_t SpaceRemaining = FileList[FileListIndex].buffer.size - FileList[FileListIndex].buffer.offset;
+                uint64_t BytesToCopy    = min (SpaceRemaining, BytesLeft);
+                if (BytesToCopy)
+                {
+                    memcpy (&(FileList[FileListIndex].buffer.DataBuffer[FileList[FileListIndex].buffer.offset]), pSource, BytesToCopy);
+                    FileList[FileListIndex].buffer.offset += BytesToCopy;
+                    pSource   += BytesToCopy;
+                    BytesLeft -= BytesToCopy;
+                    NumBytesWrittenToDestBuffer += BytesToCopy;
+                }
 
-                FileList[FileListIndex].buffer.offset += NumBytesInSourceBuffer;
-                NumBytesWrittenToDestBuffer += NumBytesInSourceBuffer;
-                NumBytesInSourceBuffer -= NumBytesInSourceBuffer;
-                // DEBUG_V(String("NumBytesWrittenToDestBuffer: ") + String(NumBytesWrittenToDestBuffer));
-                // DEBUG_V(String("     NumBytesInSourceBuffer: ") + String(NumBytesInSourceBuffer));
-                // DEBUG_V(String("                 New offset: ") + String(FileList[FileListIndex].buffer.offset));
+                bool BufferIsFull = (FileList[FileListIndex].buffer.offset >= FileList[FileListIndex].buffer.size);
+                if (!BufferIsFull && !ForceWriteToSD)
+                {
+                    break; // wait for more data
+                }
 
-            }; // End write to buffer
+                if (!FlushSdFileBuf (FileHandle))
+                {
+                    Failed = true;
+                    break;
+                }
+            } while (BytesLeft);
+
+            if (Failed)
+            {
+                NumBytesWrittenToDestBuffer = 0;
+            }
         }
         // DEBUG_V (String (" FileHandle: ") + String (FileHandle));
         // DEBUG_V (String ("File.Handle: ") + String (FileList[FileListIndex].handle));
@@ -1797,6 +2093,70 @@ uint64_t c_FileMgr::WriteSdFileBuf (const FileId& FileHandle, byte* FileData, ui
     return NumBytesWrittenToDestBuffer;
 
 } // WriteSdFile
+
+//-----------------------------------------------------------------------------
+// Write whatever is pending in the file's buffer to the card. The directory entry is brought up to date every
+// UploadSyncIntervalBytes rather than after every buffer; CloseSdFile() completes it.
+bool c_FileMgr::FlushSdFileBuf (const FileId& FileHandle)
+{
+    // DEBUG_START;
+    bool response = false;
+    do // once
+    {
+        int FileListIndex;
+        if (-1 == (FileListIndex = FileListFindSdFileHandle (FileHandle)))
+        {
+            logcon (String (F ("FlushSdFileBuf::ERROR::Invalid File Handle: ")) + String (FileHandle));
+            break;
+        }
+
+        if (nullptr == FileList[FileListIndex].buffer.DataBuffer)
+        {
+            // nothing is buffered for this file
+            response = true;
+            break;
+        }
+
+        if (FileList[FileListIndex].IsOutputBufferTail &&
+            (OutputMgr.GetBufferTailSize () < FileList[FileListIndex].buffer.size))
+        {
+            // the output configuration changed under the upload and the outputs now use this part of the buffer
+            logcon (F ("FlushSdFileBuf:ERROR:The output configuration changed during the upload"));
+            break;
+        }
+
+        uint64_t BytesToWrite = FileList[FileListIndex].buffer.offset;
+        if (BytesToWrite)
+        {
+            FeedWDT();
+            LockSd();
+            uint64_t WroteToSdSize = FileList[FileListIndex].fsFile.write(FileList[FileListIndex].buffer.DataBuffer, BytesToWrite);
+            UnLockSd();
+            FeedWDT();
+            FileList[FileListIndex].buffer.offset = 0;
+            if (BytesToWrite != WroteToSdSize)
+            {
+                logcon (String("FlushSdFileBuf:ERROR:SD Write Failed. Tried to write: ") +
+                        String(BytesToWrite) +
+                        " bytes. Actually wrote: " + String(WroteToSdSize));
+                break;
+            }
+            FileList[FileListIndex].buffer.BytesSinceSync += WroteToSdSize;
+        }
+
+        if (FileList[FileListIndex].buffer.BytesSinceSync >= UploadSyncIntervalBytes)
+        {
+            FileList[FileListIndex].buffer.BytesSinceSync = 0;
+            LockSd();
+            FileList[FileListIndex].fsFile.flush();
+            UnLockSd();
+        }
+        response = true;
+    } while (false);
+
+    // DEBUG_END;
+    return response;
+} // FlushSdFileBuf
 
 //-----------------------------------------------------------------------------
 uint64_t c_FileMgr::WriteSdFile (const FileId& FileHandle, byte* FileData, uint64_t NumBytesToWrite, uint64_t StartingPosition)
@@ -1889,10 +2249,50 @@ void c_FileMgr::RenameSdFile(const String & OldName, const String & NewName)
     {
         logcon(String(CN_stars) + F("Could not rename '") + OldName + F("' to '") + NewName + F("'") + CN_stars);
     }
+#ifdef SUPPORT_FSEQ_CONVERT
+    else
+    {
+        // a new file under this name (an upload that is complete)
+        c_FseqConverter::ForgetFile(NewName);
+    }
+#endif // def SUPPORT_FSEQ_CONVERT
     UnLockSd();
 #endif // ndef SIMULATE_SD
     // DEBUG_END;
 } // RenameSdFile
+
+//-----------------------------------------------------------------------------
+/* Room may have been made on the card. Sequences that had none are worth another try, although they are the set the
+   start left waiting: forget that set, so that this and every later list build arm the reboot.
+*/
+void c_FileMgr::NoteCardRoomChanged ()
+{
+    // DEBUG_START;
+
+    if (!IsBooting && (0 != NumFilesWithoutRoom))
+    {
+        BootConvertSignature = ~ConvertSignature;
+        ConvertRebootArmed   = true;
+    }
+
+    // DEBUG_END;
+} // NoteCardRoomChanged
+
+// true only while the list is built at the end of an upload that arrived complete
+static bool ListBuildCompletesUpload = false;
+
+//-----------------------------------------------------------------------------
+// One file of the set that waits for a reboot. The sum over the set stands for the set, in any order.
+static uint32_t WaitingFileSignature (const String & FileName, uint64_t FileSize)
+{
+    // FNV-1a
+    uint32_t Response = 2166136261u;
+    for (uint32_t index = 0; index < FileName.length (); index++)
+    {
+        Response = (Response ^ uint8_t (FileName[index])) * 16777619u;
+    }
+    return (Response ^ uint32_t (FileSize)) | 1;
+} // WaitingFileSignature
 
 //-----------------------------------------------------------------------------
 void c_FileMgr::BuildFseqList(bool DisplayFileNames)
@@ -1904,6 +2304,12 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
     {
         if(!SdCardIsInstalled())
         {
+            // no card, nothing waits
+            NumFilesToConvert   = 0;
+            FilesToConvertKB    = 0;
+            NumFilesWithoutRoom = 0;
+            ConvertSignature    = 0;
+            FoundZipFile        = false;
             // DEBUG_V("No SD card installed.");
             BuildDefaultFseqList();
             break;
@@ -1920,7 +2326,7 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
         fs::File ListFile = LittleFS.open(TempFileName.c_str(), CN_w);
         if(!ListFile)
         {
-            logcon(F("ERROR: Could not open the FSEQ list file for writing."));
+            logcon(F("ERROR: Could not open the temporary FSEQ list file for writing."));
             break;
         }
 
@@ -1932,13 +2338,20 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
         uint32_t numFiles = 0;
 
         LockSd();
-#ifdef SIMULATE_SD
+        // What waits for a conversion is counted anew by every list build. Under the lock: on the ESP32 two
+        // builds can be asked for at the same time, and their counts must not mix.
+        NumFilesToConvert   = 0;
+        FilesToConvertKB    = 0;
+        NumFilesWithoutRoom = 0;
+        ConvertSignature    = 0;
+        FoundZipFile        = false;
+    #ifdef SIMULATE_SD
         File InputDir = ESP_SD.open (CN_slashsd, CN_r);
-#else
+    #else
         ESP_SD.chdir();
         FsFile InputDir = ESP_SD.open ("/", O_READ);
         ESP_SD.chdir();
-#endif // ndef SIMULATE_SD
+    #endif // ndef SIMULATE_SD
         if(!InputDir)
         {
             UnLockSd();
@@ -1948,28 +2361,36 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
             break;
         }
 
-#ifdef SIMULATE_SD
+        // DEBUG_V(String("InputDir Name: ") + String(InputDir.name()));
+
+    #ifdef SIMULATE_SD
         String CurrentEntryName = InputDir.getNextFileName();
         while (!CurrentEntryName.isEmpty())
         {
+            // DEBUG_V("Process a file entry");
+            // DEBUG_V(String("CurrentEntryName: ") + CurrentEntryName);
+
             FeedWDT();
 
             File CurrentEntry = ESP_SD.open(CurrentEntryName, CN_r);
-            if(!CurrentEntry.isDirectory())
+            if(CurrentEntry.isDirectory())
             {
-                String EntryName = String (CurrentEntry.name());
-                if (AddFseqListEntry(ListFile, EntryName, CurrentEntry.size (), 0, 0, numFiles, DisplayFileNames))
-                {
-                    usedBytes += CurrentEntry.size ();
-                }
+                // DEBUG_V("Skip embedded directory and hidden files");
+                CurrentEntry.close();
+                continue;
             }
+/*
+            AddFseqListEntry(ListFile, CurrentEntry, numFiles, usedBytes, DisplayFileNames);
+*/
             CurrentEntry.close();
             CurrentEntryName = InputDir.getNextFileName ();
+
         } // end while
-#else
+    #else
         FsFile CurrentEntry;
         while (CurrentEntry.openNext (&InputDir, O_READ))
         {
+            // DEBUG_V("Process a file entry");
             FeedWDT();
 
             if(CurrentEntry.isDirectory() || CurrentEntry.isHidden())
@@ -1982,20 +2403,29 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
             memset(entryName, 0x0, sizeof(entryName));
             CurrentEntry.getName (entryName, sizeof(entryName)-1);
             String EntryName = String (entryName);
-            uint16_t Date = 0;
-            uint16_t Time = 0;
-            CurrentEntry.getCreateDateTime (&Date, &Time);
-            if (AddFseqListEntry(ListFile, EntryName, CurrentEntry.size (), Date, Time, numFiles, DisplayFileNames))
+            if (EntryName.endsWith (UploadTempSuffix))
             {
-                usedBytes += CurrentEntry.size ();
+                // an upload that never completed, unless it is the one in progress
+                CurrentEntry.close();
+                if (!EntryName.equals (fsUploadTempName))
+                {
+                    logcon (String (F ("Removing incomplete upload '")) + EntryName + "'");
+                    ESP_SD.remove (entryName);
+                }
+                continue;
             }
+            AddFseqListEntry(ListFile, CurrentEntry, numFiles, usedBytes, DisplayFileNames);
             CurrentEntry.close();
-        } // end while
-#endif // ndef SIMULATE_SD
+        } // end while true
+
+    #endif // ndef SIMULATE_SD
 
         InputDir.close();
+        // taken under the lock: another list build may start over on the shared counters once it is released
+        uint32_t BuiltSignature = ConvertSignature;
         UnLockSd();
 
+        // close the array and add the descriptive data
         ListFile.print(F("],\"usedBytes\":"));
         ListFile.print(int64String(usedBytes));
         ListFile.print(F(",\"numFiles\":"));
@@ -2007,7 +2437,29 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
         LittleFS.rename(TempFileName.c_str(), FinalFileName.c_str());
 
         logcon (String(F("FSEQ file list: ")) + String(numFiles) + F(" files in ") + String(millis() - StartTime) + F(" ms"));
+        // What the start itself left waiting would only fail again, so a reboot is worth taking only for a set
+        // of waiting files that differs from that one.
+        if (IsBooting)
+        {
+            BootConvertSignature = BuiltSignature;
+            ConvertRebootArmed   = false;
+        }
+        else if (BuiltSignature != BootConvertSignature)
+        {
+            // The set changed. It may change back (the waiting file deleted and uploaded again), which is a
+            // change all the same: from here on, no set is the one the start left.
+            BootConvertSignature = ~BuiltSignature;
+            ConvertRebootArmed   = true;
+        }
+        else
+        {
+            ConvertRebootArmed = false;
+        }
     } while(false);
+
+    // String Temp;
+    // ReadFlashFile(FSEQFILELIST, Temp);
+    // DEBUG_V(Temp);
 
     // DEBUG_END;
 
@@ -2015,41 +2467,98 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
 
 //-----------------------------------------------------------------------------
 // Append one file entry to the streamed FSEQ list. Returns true when an entry was written.
-bool c_FileMgr::AddFseqListEntry(fs::File & ListFile, const String & EntryName, uint64_t EntrySize, uint16_t Date, uint16_t Time, uint32_t & numFiles, bool DisplayFileNames)
+void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uint32_t & numFiles, uint64_t & usedBytes, bool DisplayFileNames)
 {
-    if (EntryName.isEmpty () || (0 == EntrySize))
-    {
-        return false;
-    }
+	// DEBUG_START;
 
-    FoundZipFile |= IsCompressed(EntryName);
+    char entryName [256];
 
-    if(DisplayFileNames)
-    {
-        logcon (String(F("SD File: '")) + EntryName + "'   " + int64String(EntrySize));
-    }
+	do // once
+	{
+        memset(entryName, 0x0, sizeof(entryName));
+        CurrentEntry.getName (entryName, sizeof(entryName)-1);
+        String EntryName = String (entryName);
+        // DEBUG_V (         "EntryName: " + EntryName);
+        // DEBUG_V ("EntryName.length(): " + String(EntryName.length ()));
+        // DEBUG_V ("      entry.size(): " + int64String(CurrentEntry.size ()));
 
-    tmElements_t tm;
-    tm.Year   = FS_YEAR(Date) - 1970;
-    tm.Month  = FS_MONTH(Date);
-    tm.Day    = FS_DAY(Date);
-    tm.Hour   = FS_HOUR(Time);
-    tm.Minute = FS_MINUTE(Time);
-    tm.Second = FS_SECOND(Time);
+	    if (EntryName.isEmpty () || (0 == CurrentEntry.size()))
+	    {
+	        break;
+	    }
 
-    JsonDocument EntryDoc;
-    JsonObject Entry = EntryDoc.to<JsonObject>();
-    Entry["name"]   = EntryName;
-    Entry["date"]   = makeTime(tm);
-    Entry["length"] = EntrySize;
+	    FoundZipFile |= IsCompressed(EntryName);
+        const char * FileStatus = nullptr;
+#ifdef SUPPORT_UNZIP
+        if (IsCompressed(EntryName))
+        {
+            ConvertSignature += WaitingFileSignature (EntryName, CurrentEntry.size ());
+        }
+#endif // def SUPPORT_UNZIP
+#ifdef SUPPORT_FSEQ_CONVERT
+        // what the file is to the player: the page marks the ones that are not ready
+        int      FailureCode = FSEQ_DECODER_OK;
+        bool     WillRetry   = false;
+        c_FseqConverter::FileState_t FileState = c_FseqConverter::GetFileState (EntryName, CurrentEntry, nullptr, &FailureCode, &WillRetry);
+        if ((c_FseqConverter::FileState_t::WaitsForConversion == FileState) || WillRetry)
+        {
+            // what the next start will work on
+            ++NumFilesToConvert;
+            FilesToConvertKB += uint32_t (CurrentEntry.size () / 1024);
+            ConvertSignature += WaitingFileSignature (EntryName, CurrentEntry.size ());
+            if (ListBuildCompletesUpload && EntryName.equals (fsUploadFileName))
+            {
+                // This list is built at the end of a complete upload of this very file. Under the name and size of
+                // a file the start left waiting it would look like that file, which it is not: it is a change of
+                // the set. An upload that failed changed nothing.
+                ConvertSignature += 0x9E3779B9;
+            }
+            if (FSEQ_DECODER_NO_ROOM == FailureCode)
+            {
+                ++NumFilesWithoutRoom;
+            }
+        }
+        FileStatus = c_FseqConverter::GetFileStateName (FileState, FailureCode);
+#endif // def SUPPORT_FSEQ_CONVERT
+        usedBytes += CurrentEntry.size ();
 
-    if (numFiles)
-    {
-        ListFile.print(',');
-    }
-    serializeJson(EntryDoc, ListFile);
-    ++numFiles;
-    return true;
+	    if(DisplayFileNames)
+	    {
+	        logcon (String(F("SD File: '")) + EntryName + "'   " + int64String(CurrentEntry.size()));
+	    }
+
+        uint16_t Date;
+        uint16_t Time;
+        CurrentEntry.getCreateDateTime (&Date, &Time);
+
+        tmElements_t tm;
+	    tm.Year   = FS_YEAR(Date) - 1970;
+	    tm.Month  = FS_MONTH(Date);
+	    tm.Day    = FS_DAY(Date);
+	    tm.Hour   = FS_HOUR(Time);
+	    tm.Minute = FS_MINUTE(Time);
+	    tm.Second = FS_SECOND(Time);
+
+	    JsonDocument EntryDoc;
+	    JsonObject Entry = EntryDoc.to<JsonObject>();
+	    Entry["name"]   = EntryName;
+	    Entry["date"]   = makeTime(tm);
+	    Entry["length"] = CurrentEntry.size ();
+        if (nullptr != FileStatus)
+        {
+            Entry["status"] = FileStatus;
+        }
+	
+	    if (numFiles)
+	    {
+	        ListFile.print(',');
+	    }
+	    serializeJson(EntryDoc, ListFile);
+	    ++numFiles;
+
+    } while(false);
+	
+	// DEBUG_END;
 } // AddFseqListEntry
 
 //-----------------------------------------------------------------------------
@@ -2194,7 +2703,7 @@ bool c_FileMgr::handleFileUpload (
         if ((0 == index))
         {
             // DEBUG_V("New File");
-            handleFileUploadNewFile (filename);
+            handleFileUploadNewFile (filename, totalLen);
             expectedIndex = 0;
             // LOG_PORT.println(".");
         }
@@ -2207,13 +2716,7 @@ bool c_FileMgr::handleFileUpload (
 
                 // DEBUG_FILE_HANDLE (fsUploadFileHandle);
                 // DEBUG_V(String("fsUploadFileName: ") + fsUploadFileName);
-                CloseSdFile (fsUploadFileHandle);
-                // DEBUG_V(String("fsUploadFileName: ") + fsUploadFileName);
-                DeleteSdFile (fsUploadFileName);
-                SafeDelay(100);
-                BuildFseqList(false);
-                expectedIndex = 0;
-                fsUploadFileName.clear();
+                AbortSdFileUpload ();
             }
             break;
         }
@@ -2229,13 +2732,16 @@ bool c_FileMgr::handleFileUpload (
             // Write data
             // DEBUG_V ("UploadWrite: " + String (len) + String (" bytes"));
             bytesWritten = WriteSdFileBuf (fsUploadFileHandle, data, len);
-            // DEBUG_V (String ("Writing bytes: ") + String (index));
+            if ((millis () - fsUploadLastProgressMS) >= 5000)
+            {
+                fsUploadLastProgressMS = millis ();
 #ifdef ARDUINO_ARCH_ESP32
-            LOG_PORT.println(String("\033[Fprogress: ") + String(expectedIndex) + ", heap: " + String(heap_caps_get_largest_free_block(0x1800)));
+                uint32_t FreeHeap = heap_caps_get_largest_free_block(0x1800);
 #else
-            LOG_PORT.println(String("\033[Fprogress: ") + String(expectedIndex) + ", heap: " + String(ESP.getFreeHeap ()));
+                uint32_t FreeHeap = ESP.getFreeHeap ();
 #endif // def ARDUINO_ARCH_ESP32
-            LOG_PORT.flush();
+                logcon (String (F ("Upload File: '")) + fsUploadFileName + F ("' ") + String (expectedIndex) + F (" of ") + String (totalLen) + F (" bytes, heap ") + String (FreeHeap));
+            }
         }
         // PauseSdFile(fsUploadFile);
 
@@ -2243,10 +2749,7 @@ bool c_FileMgr::handleFileUpload (
         {
             // DEBUG_V("Write failed. Stop transfer");
             // DEBUG_FILE_HANDLE (fsUploadFileHandle);
-            CloseSdFile(fsUploadFileHandle);
-            DeleteSdFile (fsUploadFileName);
-            expectedIndex = 0;
-            fsUploadFileName.clear();
+            AbortSdFileUpload ();
             break;
         }
         response = true;
@@ -2254,39 +2757,45 @@ bool c_FileMgr::handleFileUpload (
 
     if ((true == final) && (fsUploadFileHandle != INVALID_FILE_HANDLE))
     {
-        // DEBUG_V(String("fsUploadFileName: ") + String(fsUploadFileName));
-        // cause the remainder in the buffer to be written.
-        WriteSdFileBuf (fsUploadFileHandle, data, 0);
-        uint32_t uploadTime = (uint32_t)(millis() - fsUploadStartTime) / 1000;
+        // write the remainder in the buffer, then complete the file
+        bool Complete = FlushSdFileBuf (fsUploadFileHandle);
+        uint32_t uploadTimeMS = (uint32_t)(millis() - fsUploadStartTime);
         FeedWDT();
-         // DEBUG_FILE_HANDLE (fsUploadFileHandle);
         CloseSdFile (fsUploadFileHandle);
 
-        logcon (String (F ("Upload File: '")) + fsUploadFileName +
-                F ("' Done (") + String (uploadTime) +
-                F ("s). Received: ") + String(expectedIndex) +
-                F(" Bytes out of ") + String(totalLen) +
-                F(" bytes. FileLen: ") + GetSdFileSize(filename));
+        if (Complete && totalLen && (expectedIndex != totalLen))
+        {
+            logcon (String (F ("Upload File: '")) + fsUploadFileName + F ("' ERROR: received ") + String (expectedIndex) + F (" of ") + String (totalLen) + F (" bytes"));
+            Complete = false;
+        }
+
+        if (Complete)
+        {
+            // the previous copy under the real name goes away only now
+            RenameSdFile (fsUploadTempName, fsUploadFileName);
+            uint32_t RateKBps = (uploadTimeMS) ? uint32_t ((uint64_t (expectedIndex) * 1000) / (uint64_t (uploadTimeMS) * 1024)) : 0;
+            logcon (String (F ("Upload File: '")) + fsUploadFileName +
+                    F ("' Done (") + String (uploadTimeMS / 1000) + F ("s, ") + String (RateKBps) +
+                    F (" KB/s). Received: ") + String(expectedIndex) +
+                    F(" Bytes out of ") + String(totalLen) +
+                    F(" bytes. FileLen: ") + GetSdFileSize(fsUploadFileName));
+            FeedWDT();
+            ListBuildCompletesUpload = true;
+            BuildFseqList(false);
+            ListBuildCompletesUpload = false;
+        }
+        else
+        {
+            DeleteSdFile (fsUploadTempName);
+            response = false;
+        }
 
         FeedWDT();
         expectedIndex = 0;
-
-        SafeDelay(100);
-        BuildFseqList(false);
-
-        OutputMgr.ClearBuffer();
-        OutputMgr.PauseOutputs(false);
-        InputMgr.SetOperationalState(false);
-
-        // DEBUG_V(String("Expected: ") + String(totalLen));
-        // DEBUG_V(String("     Got: ") + String(GetSdFileSize(fsUploadFileName)));
-        if(IsCompressed(fsUploadFileName))
-        {
-            // String reason = F("Reboot after receiving a compressed file");
-            // RequestReboot(reason, 100000);
-        }
+        ResumeOutputsAfterUpload ();
 
         fsUploadFileName.clear();
+        fsUploadTempName.clear();
     }
 
     // DEBUG_END;
@@ -2294,33 +2803,88 @@ bool c_FileMgr::handleFileUpload (
 } // handleFileUpload
 
 //-----------------------------------------------------------------------------
-void c_FileMgr::handleFileUploadNewFile (const String & filename)
+// The upload that took the whole output buffer is over, complete or not: the buffer goes back to the outputs and
+// the inputs run again. Nothing to do after an upload that ran in the tail of the buffer.
+void c_FileMgr::ResumeOutputsAfterUpload ()
+{
+    // DEBUG_START;
+
+    if (fsUploadPausedOutputs)
+    {
+        fsUploadPausedOutputs = false;
+        OutputMgr.ClearBuffer ();
+        InputMgr.SetOperationalState (true);
+        OutputMgr.PauseOutputs (false);
+    }
+
+    // DEBUG_END;
+} // ResumeOutputsAfterUpload
+
+//-----------------------------------------------------------------------------
+// The upload buffer an upload starting now would get while the show keeps running: whole sectors at the end of
+// the output buffer behind the configured channels, within the buffer limit. 0 when there are too few of them,
+// or too little free heap for the receive bursts on top of a running player: the show then stops for the upload.
+uint32_t c_FileMgr::UploadBufferTailSize ()
+{
+    uint32_t TailSize = min (uint32_t (OutputMgr.GetBufferTailSize () & ~(SD_BLOCK_SIZE - 1)), uint32_t (UPLOAD_TAIL_MAX_BYTES));
+    // on the ESP32 the sum of the free pools says little about what one allocation can get: use the largest block
+#ifdef ARDUINO_ARCH_ESP32
+    uint32_t FreeHeap = ESP.getMaxAllocHeap ();
+#else
+    uint32_t FreeHeap = ESP.getFreeHeap ();
+#endif // def ARDUINO_ARCH_ESP32
+    if ((TailSize < UploadKeepPlayingMinBytes) || (FreeHeap < UploadKeepPlayingMinHeap))
+    {
+        TailSize = 0;
+    }
+    else if (OutputMgr.IsBufferTailReserved ())
+    {
+        // an earlier upload still holds the tail: this one gets the whole buffer the old way
+        logcon (F ("Upload while another upload holds the output buffer tail. Stopping the outputs for it."));
+        TailSize = 0;
+    }
+    return TailSize;
+} // UploadBufferTailSize
+
+//-----------------------------------------------------------------------------
+// Asked by FPPDiscovery before it hands over the first chunk of a file, so that it can stop the player first when
+// the whole buffer is needed; the decision holds for the file that follows.
+bool c_FileMgr::SdFileUploadStopsOutputs ()
+{
+    fsUploadTailSizeDecision = UploadBufferTailSize ();
+    return (0 == fsUploadTailSizeDecision);
+} // SdFileUploadStopsOutputs
+
+//-----------------------------------------------------------------------------
+void c_FileMgr::handleFileUploadNewFile (const String & filename, uint32_t totalLen)
 {
     // DEBUG_START;
     // DEBUG_V ("UploadStart: " + filename);
 
-    fsUploadStartTime = millis();
-    // DEBUG_V(String("filename: ") + String(filename));
-
-    // are we terminating the previous download?
+    // are we terminating the previous upload?
     if (!fsUploadFileName.isEmpty())
     {
         logcon (String (F ("Aborting Previous File Upload For: '")) + fsUploadFileName + String (F ("'")));
-        // DEBUG_FILE_HANDLE (fsUploadFileHandle);
-        CloseSdFile (fsUploadFileHandle);
+        AbortSdFileUpload ();
     }
 
-    // Set up to receive a file
-    fsUploadFileName.clear();
-    fsUploadFileName = filename;
+    // Set up to receive a file. It is written under a temporary name and renamed when it is complete.
+    fsUploadStartTime      = millis();
+    fsUploadLastProgressMS = fsUploadStartTime;
+    fsUploadFileName       = filename;
+    fsUploadTempName       = filename + UploadTempSuffix;
+    fsUploadPausedOutputs  = false;
+    uint32_t FreeHeap      = ESP.getFreeHeap ();
+    uint32_t TailSize      = (UINT32_MAX != fsUploadTailSizeDecision) ? fsUploadTailSizeDecision : UploadBufferTailSize ();
+    fsUploadTailSizeDecision = UINT32_MAX;
 
-    logcon (String (F ("Upload File: '")) + fsUploadFileName + String (F ("' Started")));
+    logcon (String (F ("Upload File: '")) + fsUploadFileName + F ("' Started (") + String (totalLen) + F (" bytes, heap ") + String (FreeHeap) +
+            (TailSize ? String (F (", ")) + String (TailSize) + F (" byte buffer, outputs running)") : String (F (", outputs paused)"))));
 
-    DeleteSdFile (fsUploadFileName);
+    DeleteSdFile (fsUploadTempName);
 
     // Open the file for writing
-    // DEBUG_V(String("fsUploadFileName: ") + String(fsUploadFileName));
-    OpenSdFile (fsUploadFileName, FileMode::FileWrite, fsUploadFileHandle, -1 /*first access*/);
+    OpenSdFile (fsUploadTempName, FileMode::FileWrite, fsUploadFileHandle, -1 /*first access*/);
     int FileListIndex;
     if (-1 == (FileListIndex = FileListFindSdFileHandle (fsUploadFileHandle)))
     {
@@ -2328,13 +2892,44 @@ void c_FileMgr::handleFileUploadNewFile (const String & filename)
     }
     else
     {
-        // DEBUG_V("Use the output buffer as a data buffer");
+#ifndef SIMULATE_SD
+        if (totalLen)
+        {
+            // Allocate the whole file in one piece up front: the cluster chain is not extended one cluster at a
+            // time while the data arrives, and the file is contiguous on the card afterward, which keeps seeks
+            // during playback cheap.
+            LockSd();
+            bool PreAllocated = FileList[FileListIndex].fsFile.preAllocate (totalLen);
+            UnLockSd();
+            if (!PreAllocated)
+            {
+                logcon (String (F ("Upload File: '")) + fsUploadFileName + F ("' could not be allocated in one piece (") + String (totalLen) + F (" bytes), writing it piecemeal"));
+            }
+        }
+#endif // ndef SIMULATE_SD
         FileList[FileListIndex].buffer.offset = 0;
-        FileList[FileListIndex].buffer.size = min(uint32_t(OutputMgr.GetBufferSize() & ~(SD_BLOCK_SIZE - 1)), uint32_t(MAX_SD_BUFFER_SIZE));
-        FileList[FileListIndex].buffer.DataBuffer = OutputMgr.ISR_GetBufferAddress();
-        OutputMgr.PauseOutputs(true);
-        InputMgr.SetOperationalState(false);
-        OutputMgr.ClearBuffer();
+        FileList[FileListIndex].buffer.BytesSinceSync = 0;
+        FileList[FileListIndex].IsOutputBufferTail = false;
+        if (TailSize)
+        {
+            // The end of the output buffer that no configured output uses holds the data on its way to the
+            // card, and the outputs and inputs keep running.
+            FileList[FileListIndex].buffer.DataBuffer = OutputMgr.ReserveBufferTail (TailSize);
+            FileList[FileListIndex].buffer.size = TailSize;
+            FileList[FileListIndex].IsOutputBufferTail = (nullptr != FileList[FileListIndex].buffer.DataBuffer);
+        }
+        if (!FileList[FileListIndex].IsOutputBufferTail)
+        {
+            // Not enough room behind the configured channels: the whole output buffer holds the data (it holds a
+            // whole SD write buffer, OutputMgr.cpp checks that at compile time) and the outputs pause until the
+            // upload is done.
+            FileList[FileListIndex].buffer.size = MAX_SD_BUFFER_SIZE;
+            FileList[FileListIndex].buffer.DataBuffer = OutputMgr.ISR_GetBufferAddress();
+            fsUploadPausedOutputs = true;
+            OutputMgr.PauseOutputs(true);
+            InputMgr.SetOperationalState(false);
+            OutputMgr.ClearBuffer();
+        }
         // DEBUG_V(String("Buffer Size: ") + String(FileList[FileListIndex].buffer.size));
     }
 
@@ -2447,6 +3042,16 @@ void c_FileMgr::AbortSdFileUpload()
         // DEBUG_FILE_HANDLE (fsUploadFileHandle);
         CloseSdFile(fsUploadFileHandle);
     }
+
+    // the partial file goes away; the previous copy under the real name was never touched
+    if (!fsUploadTempName.isEmpty())
+    {
+        DeleteSdFile (fsUploadTempName);
+    }
+    fsUploadFileName.clear();
+    fsUploadTempName.clear();
+    expectedIndex = 0;
+    ResumeOutputsAfterUpload ();
 
     // DEBUG_END;
 } // AbortSdFileUpload

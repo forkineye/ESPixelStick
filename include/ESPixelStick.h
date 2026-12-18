@@ -28,6 +28,7 @@
 #   include <AsyncTCP.h>
 #   include <AsyncUDP.h>
 #   include <WiFi.h>
+#   include "esp_heap_caps.h"
 #else
 #	error "Unsupported CPU type"
 #endif
@@ -49,6 +50,10 @@
 #include "ConstNames.hpp"
 #include "GPIO_Defs.hpp"
 #include "FastTimer.hpp"
+
+#ifdef ARDUINO_ARCH_ESP8266
+#define DRAM_ATTR
+#endif // def ARDUINO_ARCH_ESP8266
 
 #define LOG_PORT        Serial  ///< Serial port for console logging
 #define CLIENT_TIMEOUT  15      ///< In station/client mode try to connection for 15 seconds
@@ -90,6 +95,7 @@ struct __attribute__((packed)) ConstConfig_t
     const char key[32];
     const char Version[32];
     const char BuildDate[32];
+    const char BuildCommit[16];   ///< commit the image was built from (8 hex digits, -dirty when the tree had changes), empty when the build did not know
     const char ConfigFileName[32];
     const uint8_t CurrentConfigVersion;
 };
@@ -139,8 +145,8 @@ bool setFromJSON (T& OutValue, JsonObject & Json, N Name)
     }
     else
     {
+        // Only the field name: the record can hold credentials and must not reach the log.
         DEBUG_V(String("Could not find field '") + Name + "' in the json record");
-        PrettyPrint (Json, Name);
     }
 
     return HasBeenModified;
@@ -162,8 +168,8 @@ bool setFromJSON (char (&OutValue)[S], JsonObject & Json, N Name)
     }
     else
     {
+        // Only the field name: the record can hold credentials and must not reach the log.
         DEBUG_V(String("Could not find field '") + Name + "' in the json record");
-        PrettyPrint (Json, Name);
     }
 
     return HasBeenModified;
@@ -185,8 +191,8 @@ bool setFromJSON (T& OutValue, JsonVariant & Json, N Name)
     }
     else
     {
+        // Only the field name: the record can hold credentials and must not reach the log.
         DEBUG_V(String("Could not find field '") + Name + "' in the json record");
-        PrettyPrint (Json, Name);
     }
 
     return HasBeenModified;

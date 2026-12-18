@@ -124,7 +124,7 @@ void c_OutputGS8208Rmt::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     Rmt.GetStatus (jsonStatus);
 
         #ifdef GS8208_RMT_DEBUG_COUNTERS
-    JsonObject JsonCounters = jsonStatus["JsonCounters"].to<JsonObject>();
+    JsonObject JsonCounters = jsonStatus["OutputGS8208Rmt"].to<JsonObject>();
     JsonWrite(JsonCounters, "GetNextBit",  RmtDebugCounters.GetNextBit);
     JsonWrite(JsonCounters, "FrameStarts", RmtDebugCounters.FrameStarts);
     JsonWrite(JsonCounters, "FrameEnds",   RmtDebugCounters.FrameEnds);

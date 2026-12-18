@@ -178,7 +178,7 @@ void c_OutputSerialRmt::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     Rmt.GetStatus(jsonStatus);
 
     #ifdef SERIAL_RMT_DEBUG_COUNTERS
-    JsonObject JsonCounters = jsonStatus["JsonCounters"].to<JsonObject>();
+    JsonObject JsonCounters = jsonStatus["OutputSerialRmt"].to<JsonObject>();
     JsonWrite(JsonCounters, "GetNextBit",  RmtDebugCounters.GetNextBit);
     JsonWrite(JsonCounters, "FrameStarts", RmtDebugCounters.FrameStarts);
     JsonWrite(JsonCounters, "FrameEnds",   RmtDebugCounters.FrameEnds);

@@ -23,6 +23,7 @@
 #include "output/OutputSerial.hpp"
 #define ADJUST_INTENSITY_AT_ISR
 
+// uint32_t dmxByteCount = 0;
 //----------------------------------------------------------------------------
 c_OutputSerial::c_OutputSerial (OM_OutputPortDefinition_t & OutputPortDefinition,
     c_OutputMgr::e_OutputProtocolType outputType) :
@@ -129,6 +130,7 @@ void c_OutputSerial::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     debugStatus["LastDataSent"]                = LastDataSent;
     debugStatus["SerialFrameState"]            = SerialFrameState;
     debugStatus["DmxFrameStart"]               = DmxFrameStart;
+    debugStatus["DmxSendData"]                 = DmxSendData;
     debugStatus["DmxSendData"]                 = DmxSendData;
     debugStatus["Serialidle"]                  = Serialidle;
 
@@ -459,6 +461,8 @@ bool IRAM_ATTR c_OutputSerial::ISR_GetNextIntensityToSend (uint32_t &DataToSend)
         {
             SERIAL_DEBUG_COUNTER(DmxFrameStart++);
             DataToSend = 0x00; // DMX Lighting frame start
+            // DataToSend = SERIAL_DEBUG_COUNTER(DmxFrameStart);
+            // dmxByteCount = 0;
             SerialFrameState = SerialFrameState_t::DMXSendData;
             break;
         }
@@ -467,6 +471,7 @@ bool IRAM_ATTR c_OutputSerial::ISR_GetNextIntensityToSend (uint32_t &DataToSend)
         {
             SERIAL_DEBUG_COUNTER(DmxSendData++);
             DataToSend = *NextIntensityToSend++;
+
             if (0 == --intensity_count)
             {
                 SerialFrameState = SerialFrameState_t::SerialIdle;

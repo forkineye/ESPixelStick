@@ -127,7 +127,7 @@ void c_OutputTM1814Rmt::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     // jsonStatus["FrameEndISRcounter"] = FrameEndISRcounter;
 
     #ifdef TM1814_RMT_DEBUG_COUNTERS
-    JsonObject JsonCounters = jsonStatus["JsonCounters"].to<JsonObject>();
+    JsonObject JsonCounters = jsonStatus["OutputTM1814Rmt"].to<JsonObject>();
     JsonWrite(JsonCounters, "GetNextBit",  RmtDebugCounters.GetNextBit);
     JsonWrite(JsonCounters, "FrameStarts", RmtDebugCounters.FrameStarts);
     JsonWrite(JsonCounters, "FrameEnds",   RmtDebugCounters.FrameEnds);
