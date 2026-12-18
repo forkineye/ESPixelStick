@@ -1,28 +1,31 @@
 <map id="c_OutputMgr::InstantiateNewOutputChannel" name="c_OutputMgr::InstantiateNewOutputChannel">
-<area shape="rect" id="Node000001" title=" " alt="" coords="5,162,169,202"/>
-<area shape="rect" id="Node000002" href="$classc___output_mgr.html#a90fb3f0faa9e11adcade9b0aee1525f3" title="set up the operating environment based on the current config (or defaults)" alt="" coords="248,144,383,170"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="169,179,247,170,248,175,169,184"/>
-<area shape="rect" id="Node000012" href="$classc___output_mgr.html#a17aadd243f3259a99b320652ab624d07" title=" " alt="" coords="219,193,412,219"/>
-<area shape="poly" id="edge12_Node000001_Node000012" title=" " alt="" coords="169,188,204,192,203,197,169,193"/>
-<area shape="rect" id="Node000013" href="$classc___output_mgr.html#a82324ece57adefe7c2a344cd765c59e5" title=" " alt="" coords="217,243,414,284"/>
-<area shape="poly" id="edge13_Node000001_Node000013" title=" " alt="" coords="142,201,218,229,236,235,234,240,216,234,140,206"/>
-<area shape="poly" id="edge5_Node000002_Node000001" title=" " alt="" coords="247,159,185,165,184,160,247,153"/>
-<area shape="rect" id="Node000003" href="$classc___output_mgr.html#a7471954d6a26b6894c4066a424d8aec8" title=" " alt="" coords="462,63,629,88"/>
-<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="353,141,492,91,493,97,355,146"/>
-<area shape="rect" id="Node000006" href="$classc___output_mgr.html#a18f0345656b0c2795b7c925f6d797761" title="Read the current configuration data from nvram." alt="" coords="462,120,629,146"/>
-<area shape="poly" id="edge6_Node000002_Node000006" title=" " alt="" coords="383,147,447,140,447,146,383,152"/>
-<area shape="rect" id="Node000008" href="$main_8cpp.html#a23252221d60de2259fe00859f716c72e" title=" " alt="" coords="490,169,601,195"/>
-<area shape="poly" id="edge8_Node000002_Node000008" title=" " alt="" coords="383,162,475,172,475,177,383,167"/>
-<area shape="rect" id="Node000011" href="$_e_s_pixel_stick_8h.html#a97937ae3377e427d21b29966a14e964a" title=" " alt="" coords="504,219,587,244"/>
-<area shape="poly" id="edge11_Node000002_Node000011" title=" " alt="" coords="382,168,415,178,439,192,463,205,490,215,489,220,461,210,437,196,413,183,380,173"/>
-<area shape="rect" id="Node000004" href="$classc___output_mgr.html#abc896c708fce43b559a42ba4e67c9976" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="679,5,862,31"/>
-<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="598,59,702,33,703,38,600,65"/>
-<area shape="rect" id="Node000005" href="$classc___output_mgr.html#a69daf5bf1409e257fa1164981903c04e" title="Get the address of the buffer into which the E1.31 handler will stuff data." alt="" coords="677,55,864,96"/>
-<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="629,73,662,73,662,78,629,78"/>
-<area shape="rect" id="Node000007" href="$classc___file_mgr.html#a56a3ece591539d6b844ac99ecb2162bc" title=" " alt="" coords="687,120,854,146"/>
-<area shape="poly" id="edge7_Node000006_Node000007" title=" " alt="" coords="630,130,672,130,672,136,630,136"/>
-<area shape="rect" id="Node000009" href="$classc___output_mgr.html#aa5fa47aab179e25649aa61acd159586d" title=" " alt="" coords="678,169,863,195"/>
-<area shape="poly" id="edge9_Node000008_Node000009" title=" " alt="" coords="601,180,662,180,662,185,601,185"/>
-<area shape="rect" id="Node000010" href="$classc___input_mgr.html#a8a195063dcc63c1fd8de7c14ab3bf0a2" title=" " alt="" coords="681,219,860,260"/>
-<area shape="poly" id="edge10_Node000008_Node000010" title=" " alt="" coords="600,193,674,212,672,217,598,198"/>
+<area shape="rect" id="Node000001" title=" " alt="" coords="5,170,169,210"/>
+<area shape="rect" id="Node000002" href="$classc___output_mgr.html#a90fb3f0faa9e11adcade9b0aee1525f3" title="set up the operating environment based on the current config (or defaults)" alt="" coords="248,152,383,178"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="169,187,247,178,248,183,169,192"/>
+<area shape="rect" id="Node000013" href="$classc___output_mgr.html#a17aadd243f3259a99b320652ab624d07" title=" " alt="" coords="219,201,412,227"/>
+<area shape="poly" id="edge14_Node000001_Node000013" title=" " alt="" coords="169,196,204,200,203,205,169,201"/>
+<area shape="rect" id="Node000014" href="$classc___output_mgr.html#a82324ece57adefe7c2a344cd765c59e5" title=" " alt="" coords="217,251,414,292"/>
+<area shape="poly" id="edge15_Node000001_Node000014" title=" " alt="" coords="142,209,218,237,236,243,234,248,216,242,140,214"/>
+<area shape="poly" id="edge6_Node000002_Node000001" title=" " alt="" coords="247,167,185,173,184,168,247,161"/>
+<area shape="rect" id="Node000003" href="$classc___output_mgr.html#a7471954d6a26b6894c4066a424d8aec8" title=" " alt="" coords="462,79,629,104"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="354,149,461,113,481,107,483,112,463,118,356,154"/>
+<area shape="rect" id="Node000006" href="$classc___output_mgr.html#a18f0345656b0c2795b7c925f6d797761" title="Read the current configuration data from nvram." alt="" coords="462,128,629,154"/>
+<area shape="poly" id="edge7_Node000002_Node000006" title=" " alt="" coords="383,155,447,148,447,154,383,160"/>
+<area shape="rect" id="Node000008" href="$main_8cpp.html#a23252221d60de2259fe00859f716c72e" title=" " alt="" coords="490,177,601,203"/>
+<area shape="poly" id="edge9_Node000002_Node000008" title=" " alt="" coords="383,170,475,180,475,185,383,175"/>
+<area shape="rect" id="Node000012" href="$_e_s_pixel_stick_8h.html#a97937ae3377e427d21b29966a14e964a" title=" " alt="" coords="504,227,587,252"/>
+<area shape="poly" id="edge13_Node000002_Node000012" title=" " alt="" coords="382,176,415,186,439,200,463,213,490,223,489,228,461,218,437,204,413,191,380,181"/>
+<area shape="rect" id="Node000004" href="$classc___output_mgr.html#a9aa129dd6077ad48f807aaab43f67c52" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="677,5,891,31"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="578,76,677,40,702,33,703,38,678,45,580,81"/>
+<area shape="rect" id="Node000005" href="$classc___output_mgr.html#abe0292b6380f75279c4758c2b2e4e465" title=" " alt="" coords="681,79,887,104"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="629,89,665,89,665,94,629,94"/>
+<area shape="poly" id="edge5_Node000005_Node000005" title=" " alt="" coords="745,80,737,70,741,60,758,54,784,52,814,55,828,62,826,67,812,60,784,57,759,59,745,64,742,69,749,77"/>
+<area shape="rect" id="Node000007" href="$classc___file_mgr.html#a56a3ece591539d6b844ac99ecb2162bc" title=" " alt="" coords="701,128,867,154"/>
+<area shape="poly" id="edge8_Node000006_Node000007" title=" " alt="" coords="629,138,685,138,685,144,629,144"/>
+<area shape="rect" id="Node000009" href="$classc___output_mgr.html#aa5fa47aab179e25649aa61acd159586d" title=" " alt="" coords="691,177,877,203"/>
+<area shape="poly" id="edge10_Node000008_Node000009" title=" " alt="" coords="601,188,676,188,676,193,601,193"/>
+<area shape="rect" id="Node000010" href="$main_8cpp.html#aee3a92a77acd81bd67090432b16e23a1" title=" " alt="" coords="721,227,847,252"/>
+<area shape="poly" id="edge11_Node000008_Node000010" title=" " alt="" coords="602,199,707,221,706,226,601,204"/>
+<area shape="rect" id="Node000011" href="$classc___input_mgr.html#a8a195063dcc63c1fd8de7c14ab3bf0a2" title=" " alt="" coords="695,276,873,317"/>
+<area shape="poly" id="edge12_Node000008_Node000011" title=" " alt="" coords="603,199,631,212,646,225,656,238,664,251,679,263,687,267,684,272,676,267,660,254,651,241,642,228,628,216,600,204"/>
 </map>

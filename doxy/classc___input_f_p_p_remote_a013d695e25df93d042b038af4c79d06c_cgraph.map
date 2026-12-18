@@ -1,0 +1,9 @@
+<map id="c_InputFPPRemote::IsPlayingFile" name="c_InputFPPRemote::IsPlayingFile">
+<area shape="rect" id="Node000001" title="the player has this sequence open" alt="" coords="5,78,221,104"/>
+<area shape="rect" id="Node000002" href="$classc___input_f_p_p_remote_play_item.html#a18aa37d56d43b19d1b5801a7a304e06c" title=" " alt="" coords="278,5,464,46"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="166,75,272,48,274,53,167,80"/>
+<area shape="rect" id="Node000003" href="$classc___input_f_p_p_remote_play_item.html#a635e6efe611a2c4219289de24b93c585" title=" " alt="" coords="278,71,464,111"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="221,88,262,88,262,94,221,94"/>
+<area shape="rect" id="Node000004" href="$classc___input_f_p_p_remote.html#a7cba6247fa182067f09371d891c53adb" title=" " alt="" coords="269,136,473,161"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="175,102,295,129,294,134,174,107"/>
+</map>

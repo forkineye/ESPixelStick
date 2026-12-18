@@ -1,5 +1,7 @@
 <map id="c_FileMgr" name="c_FileMgr">
-<area shape="rect" id="Node000001" title=" " alt="" coords="50,94,128,120"/>
-<area shape="rect" id="Node000002" href="$structc___file_mgr_1_1_file_list_entry__t.html" title=" " alt="" coords="5,5,173,31"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="92,47,92,94,86,94,86,47"/>
+<area shape="rect" id="Node000001" title=" " alt="" coords="85,124,163,150"/>
+<area shape="rect" id="Node000002" href="$class_fast_timer.html" title=" " alt="" coords="5,5,86,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="42,47,41,73,49,99,65,114,86,125,83,129,62,119,44,101,35,74,36,46"/>
+<area shape="rect" id="Node000003" href="$structc___file_mgr_1_1_file_list_entry__t.html" title=" " alt="" coords="119,5,286,31"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="200,47,191,75,176,102,148,125,145,121,171,98,186,72,195,45"/>
 </map>

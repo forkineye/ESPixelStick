@@ -1,5 +1,13 @@
 <map id="c_OutputMgr::c_OutputMgr" name="c_OutputMgr::c_OutputMgr">
-<area shape="rect" id="Node000001" title="&lt; Start up the driver and put it into a safe mode" alt="" coords="5,5,183,31"/>
+<area shape="rect" id="Node000001" title="&lt; Start up the driver and put it into a safe mode" alt="" coords="5,31,183,56"/>
 <area shape="rect" id="Node000002" href="$classc___output_mgr.html#abc896c708fce43b559a42ba4e67c9976" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="231,5,413,31"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="183,16,215,16,215,21,183,21"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="183,31,215,27,215,33,183,36"/>
+<area shape="rect" id="Node000003" href="$main_8cpp.html#a23252221d60de2259fe00859f716c72e" title=" " alt="" coords="267,55,377,80"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="183,50,252,57,251,63,183,55"/>
+<area shape="rect" id="Node000004" href="$classc___output_mgr.html#aa5fa47aab179e25649aa61acd159586d" title=" " alt="" coords="461,5,646,31"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="377,53,474,32,476,37,378,58"/>
+<area shape="rect" id="Node000005" href="$main_8cpp.html#aee3a92a77acd81bd67090432b16e23a1" title=" " alt="" coords="491,55,616,80"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="377,65,476,65,476,70,377,70"/>
+<area shape="rect" id="Node000006" href="$classc___input_mgr.html#a8a195063dcc63c1fd8de7c14ab3bf0a2" title=" " alt="" coords="464,104,643,145"/>
+<area shape="poly" id="edge5_Node000003_Node000006" title=" " alt="" coords="378,78,455,98,453,103,376,84"/>
 </map>

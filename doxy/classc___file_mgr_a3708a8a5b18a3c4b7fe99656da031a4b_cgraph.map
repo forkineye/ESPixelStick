@@ -1,0 +1,11 @@
+<map id="c_FileMgr::SdFileUploadStopsOutputs" name="c_FileMgr::SdFileUploadStopsOutputs">
+<area shape="rect" id="Node000001" title="true when an upload has to take the whole output buffer, and the outputs pause for it" alt="" coords="5,27,202,68"/>
+<area shape="rect" id="Node000002" href="$classc___file_mgr.html#a9ac4e92dfd051751630b186017601df1" title=" " alt="" coords="250,35,455,60"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="202,45,234,45,234,50,202,50"/>
+<area shape="rect" id="Node000003" href="$classc___output_mgr.html#ab2beb49faa15d30094bb0ab423f12474" title="bytes at the end of the buffer that no configured output uses" alt="" coords="503,5,706,31"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="455,33,487,29,488,34,456,38"/>
+<area shape="rect" id="Node000005" href="$classc___output_mgr.html#af51d320d8e9eb92961d6ccc830ef769e" title="an upload holds the end of the buffer right now" alt="" coords="520,55,689,96"/>
+<area shape="poly" id="edge4_Node000002_Node000005" title=" " alt="" coords="456,56,506,62,505,67,455,62"/>
+<area shape="rect" id="Node000004" href="$classc___output_mgr.html#abc896c708fce43b559a42ba4e67c9976" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="754,5,937,31"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="707,16,738,16,738,21,707,21"/>
+</map>

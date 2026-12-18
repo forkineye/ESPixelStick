@@ -6,6 +6,7 @@ var hierarchy =
     [ "c_FileMgr", "classc___file_mgr.html", null ],
     [ "c_FPPDiscovery", "classc___f_p_p_discovery.html", null ],
     [ "c_FPPSemaphore", "classc___f_p_p_semaphore.html", null ],
+    [ "c_FseqDecoderIo", "classc___fseq_decoder_io.html", null ],
     [ "c_InputCommon", "classc___input_common.html", [
       [ "c_InputAlexa", "classc___input_alexa.html", null ],
       [ "c_InputArtnet", "classc___input_artnet.html", null ],
@@ -48,6 +49,8 @@ var hierarchy =
     [ "FPPMultiSyncPacket", "union_f_p_p_multi_sync_packet.html", null ],
     [ "FPPPacket", "union_f_p_p_packet.html", null ],
     [ "FPPPingPacket", "union_f_p_p_ping_packet.html", null ],
+    [ "FseqDecoderConfig_t", "struct_fseq_decoder_config__t.html", null ],
+    [ "FseqDecoderStats_t", "struct_fseq_decoder_stats__t.html", null ],
     [ "FSEQParsedHeader", "struct_f_s_e_q_parsed_header.html", null ],
     [ "FSEQParsedRangeEntry", "struct_f_s_e_q_parsed_range_entry.html", null ],
     [ "FSEQParsedVariableDataHeader", "struct_f_s_e_q_parsed_variable_data_header.html", null ],
@@ -86,7 +89,8 @@ var hierarchy =
       [ "fsm_WiFi_state_ConnectingUsingConfig", "classfsm___wi_fi__state___connecting_using_config.html", null ],
       [ "fsm_WiFi_state_ConnectingUsingDefaults", "classfsm___wi_fi__state___connecting_using_defaults.html", null ],
       [ "fsm_WiFi_state_ConnectionFailed", "classfsm___wi_fi__state___connection_failed.html", null ],
-      [ "fsm_WiFi_state_Disabled", "classfsm___wi_fi__state___disabled.html", null ]
+      [ "fsm_WiFi_state_Disabled", "classfsm___wi_fi__state___disabled.html", null ],
+      [ "fsm_WiFi_state_Roaming", "classfsm___wi_fi__state___roaming.html", null ]
     ] ],
     [ "InputTypeXlateMap_t", "struct_input_type_xlate_map__t.html", null ],
     [ "c_InputEffectEngine::MarqueeGroup_t", "structc___input_effect_engine_1_1_marquee_group__t.html", null ],

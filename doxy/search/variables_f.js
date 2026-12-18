@@ -9,7 +9,19 @@ var searchData=
   ['remainingplaycount_6',['RemainingPlayCount',['../structc___input_f_p_p_remote_play_item_1_1_file_control__t.html#afab732064f1162ed86a513660420385e',1,'c_InputFPPRemotePlayItem::FileControl_t']]],
   ['reportediswificonnected_7',['ReportedIsWiFiConnected',['../classc___wi_fi_driver.html#a4d752718b07127ffc3291d7b0e360d9d',1,'c_WiFiDriver']]],
   ['requiredporttype_8',['RequiredPortType',['../struct_supported_output_protocol__t.html#af4e7613bd69cbc32aa100f8cb0362f65',1,'SupportedOutputProtocol_t']]],
-  ['resetwifi_9',['ResetWiFi',['../main_8cpp.html#a71cd754e8f1472f27fc5b805dfcb4251',1,'ResetWiFi:&#160;main.cpp'],['../_e_s_pixel_stick_8h.html#a71cd754e8f1472f27fc5b805dfcb4251',1,'ResetWiFi:&#160;main.cpp']]],
-  ['responseaddress_10',['ResponseAddress',['../structc___input_d_d_p_1_1_packet_buffer__t.html#afaabcf7bfdf68f8ffcdadbfb1104ff11',1,'c_InputDDP::PacketBuffer_t']]],
-  ['responseport_11',['ResponsePort',['../structc___input_d_d_p_1_1_packet_buffer__t.html#a0fe17b362993358cd7402373774ab977',1,'c_InputDDP::PacketBuffer_t']]]
+  ['reservedtailsize_9',['ReservedTailSize',['../classc___output_mgr.html#abccf7a94c9b06fea6bcda3890edbe56c',1,'c_OutputMgr']]],
+  ['resetwifi_10',['ResetWiFi',['../main_8cpp.html#a71cd754e8f1472f27fc5b805dfcb4251',1,'ResetWiFi:&#160;main.cpp'],['../_e_s_pixel_stick_8h.html#a71cd754e8f1472f27fc5b805dfcb4251',1,'ResetWiFi:&#160;main.cpp']]],
+  ['responseaddress_11',['ResponseAddress',['../structc___input_d_d_p_1_1_packet_buffer__t.html#afaabcf7bfdf68f8ffcdadbfb1104ff11',1,'c_InputDDP::PacketBuffer_t']]],
+  ['responseport_12',['ResponsePort',['../structc___input_d_d_p_1_1_packet_buffer__t.html#a0fe17b362993358cd7402373774ab977',1,'c_InputDDP::PacketBuffer_t']]],
+  ['ringbytes_13',['ringBytes',['../struct_fseq_decoder_config__t.html#a989456dbe07e236442550b4002a6fe91',1,'FseqDecoderConfig_t']]],
+  ['ringsegments_14',['ringSegments',['../struct_fseq_decoder_config__t.html#ae02b2cee5cd1c6b517e30206fde6a537',1,'FseqDecoderConfig_t']]],
+  ['roamchecksallowed_15',['RoamChecksAllowed',['../classc___wi_fi_driver.html#a9a372b33c373c05cc72fad88f01ed98d',1,'c_WiFiDriver']]],
+  ['roamchecktimer_16',['RoamCheckTimer',['../classc___wi_fi_driver.html#a4492c8e6b3f3749ba80aec6ea55caf02',1,'c_WiFiDriver']]],
+  ['roamcheckwaitms_17',['RoamCheckWaitMs',['../classc___wi_fi_driver.html#a00849a2ecafcca166cbc504448992f2d',1,'c_WiFiDriver']]],
+  ['roamingenabled_18',['RoamingEnabled',['../classc___wi_fi_driver.html#aa37983f1e2e57286e136100fc97a70fe',1,'c_WiFiDriver']]],
+  ['roamminimprovement_19',['RoamMinImprovement',['../classc___wi_fi_driver.html#a2a7cf6761656e9f9ba0da1639a03cc4d',1,'c_WiFiDriver']]],
+  ['roamrssithreshold_20',['RoamRssiThreshold',['../classc___wi_fi_driver.html#a0d22aa8ce23897c3f42a9b6ee8281589',1,'c_WiFiDriver']]],
+  ['roamtargetbssid_21',['RoamTargetBssid',['../classc___wi_fi_driver.html#a33998e2964523e8af170d843827348ca',1,'c_WiFiDriver']]],
+  ['roamtargetchannel_22',['RoamTargetChannel',['../classc___wi_fi_driver.html#a2ab27ff67fbc07746274f569a94dda75',1,'c_WiFiDriver']]],
+  ['roamweaktime_23',['RoamWeakTime',['../classc___wi_fi_driver.html#a0006753f6a9185d348b362ff282a6dbb',1,'c_WiFiDriver']]]
 ];

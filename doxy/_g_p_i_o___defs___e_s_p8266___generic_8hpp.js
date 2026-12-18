@@ -12,6 +12,7 @@ var _g_p_i_o___defs___e_s_p8266___generic_8hpp =
     [ "SUPPORT_OutputProtocol_Relay", "_g_p_i_o___defs___e_s_p8266___generic_8hpp.html#a4cc131f118cd012226ab3667cd2cbb6b", null ],
     [ "SUPPORT_OutputProtocol_Renard", "_g_p_i_o___defs___e_s_p8266___generic_8hpp.html#a6566dcd940899ee7eafce954ae14e683", null ],
     [ "SUPPORT_OutputProtocol_Serial", "_g_p_i_o___defs___e_s_p8266___generic_8hpp.html#a8b387d3500431742534560dca1024387", null ],
+    [ "SUPPORT_OutputProtocol_WS2805", "_g_p_i_o___defs___e_s_p8266___generic_8hpp.html#aac794390814191a5079c53fd24c6bc50", null ],
     [ "SUPPORT_OutputProtocol_WS2811", "_g_p_i_o___defs___e_s_p8266___generic_8hpp.html#a7b8e7343d5a9d62e3814873ef3b2b68c", null ],
     [ "SUPPORT_SD", "_g_p_i_o___defs___e_s_p8266___generic_8hpp.html#aba5621a9fd6fd7ddca8fd3249560f239", null ],
     [ "OM_OutputPortDefinitions", "_g_p_i_o___defs___e_s_p8266___generic_8hpp.html#adaf0753131bfc7ffd9f67c5061606ed1", null ]

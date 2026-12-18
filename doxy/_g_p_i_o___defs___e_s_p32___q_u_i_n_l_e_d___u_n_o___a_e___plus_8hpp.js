@@ -18,6 +18,7 @@ var _g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___a_e___plus_8hpp =
     [ "SUPPORT_OutputProtocol_TM1814", "_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___a_e___plus_8hpp.html#a13852417ea1c6f73a1969b1108bf9963", null ],
     [ "SUPPORT_OutputProtocol_UCS1903", "_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___a_e___plus_8hpp.html#a463bb7058b8a5724a1b0ac3a700edb45", null ],
     [ "SUPPORT_OutputProtocol_UCS8903", "_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___a_e___plus_8hpp.html#aea53898829210ed1fbac67d4aa855a6e", null ],
+    [ "SUPPORT_OutputProtocol_WS2805", "_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___a_e___plus_8hpp.html#aac794390814191a5079c53fd24c6bc50", null ],
     [ "SUPPORT_OutputProtocol_WS2811", "_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___a_e___plus_8hpp.html#a7b8e7343d5a9d62e3814873ef3b2b68c", null ],
     [ "SUPPORT_SD", "_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___a_e___plus_8hpp.html#aba5621a9fd6fd7ddca8fd3249560f239", null ],
     [ "SUPPORT_SENSOR_DS18B20", "_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___a_e___plus_8hpp.html#a2e391e67aeac1bfc8eda1afee1a9e2a0", null ],

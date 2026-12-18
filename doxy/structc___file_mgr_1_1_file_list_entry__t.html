@@ -122,6 +122,9 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a5abc068b74a8164f9062926b6341d54a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae54d6b4e0f171ff08d51b381c7bdd140" id="r_ae54d6b4e0f171ff08d51b381c7bdd140"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae54d6b4e0f171ff08d51b381c7bdd140">IsOpen</a> = false</td></tr>
 <tr class="separator:ae54d6b4e0f171ff08d51b381c7bdd140"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8fcb29466cc88fbff5b58e39bc2779bc" id="r_a8fcb29466cc88fbff5b58e39bc2779bc"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8fcb29466cc88fbff5b58e39bc2779bc">IsOutputBufferTail</a> = false</td></tr>
+<tr class="memdesc:a8fcb29466cc88fbff5b58e39bc2779bc"><td class="mdescLeft">&#160;</td><td class="mdescRight">the buffer is the end of the output buffer, lent by OutputMgr::ReserveBufferTail()  <br /></td></tr>
+<tr class="separator:a8fcb29466cc88fbff5b58e39bc2779bc"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a92292e1f9f9971dbb3a254dc51b8c02a" id="r_a92292e1f9f9971dbb3a254dc51b8c02a"><td class="memItemLeft" >struct {&#160;</td><td class="memItemRight" valign="bottom"></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9123d240bd7c2105b5471918456fd93e" id="r_a9123d240bd7c2105b5471918456fd93e"><td class="memItemLeft" >&#160;&#160;&#160;byte *&#160;&#160;&#160;<a class="el" href="#ab088423d58792a3fb57c80276f1ebc9d">DataBuffer</a> = nullptr&#160;</td><td class="memItemRight" valign="bottom"></td></tr>
@@ -130,6 +133,8 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a7dd2e3c75b853e0cf9d54672d0133903"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad7a779c2919def55fdfd232af5990445" id="r_ad7a779c2919def55fdfd232af5990445"><td class="memItemLeft" >&#160;&#160;&#160;uint64_t&#160;&#160;&#160;<a class="el" href="#a13eeed476f97fa9f4960d011146f98b1">offset</a> = 0&#160;</td><td class="memItemRight" valign="bottom"></td></tr>
 <tr class="separator:ad7a779c2919def55fdfd232af5990445"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5d481ce6603e40218e4b9efb624baac6" id="r_a5d481ce6603e40218e4b9efb624baac6"><td class="memItemLeft" >&#160;&#160;&#160;uint64_t&#160;&#160;&#160;<a class="el" href="#a5b28d572ed8575c49fd8272a6bcff97a">BytesSinceSync</a> = 0&#160;</td><td class="memItemRight" valign="bottom"></td></tr>
+<tr class="separator:a5d481ce6603e40218e4b9efb624baac6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a92292e1f9f9971dbb3a254dc51b8c02a" id="r_a92292e1f9f9971dbb3a254dc51b8c02a"><td class="memItemLeft" valign="top">}&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a92292e1f9f9971dbb3a254dc51b8c02a">buffer</a>&#160;</td><td class="memItemRight" valign="bottom"></td></tr>
 <tr class="separator:a92292e1f9f9971dbb3a254dc51b8c02a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
@@ -142,6 +147,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">struct  { ... }  c_FileMgr::FileListEntry_t::buffer</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5b28d572ed8575c49fd8272a6bcff97a" name="a5b28d572ed8575c49fd8272a6bcff97a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5b28d572ed8575c49fd8272a6bcff97a">&#9670;&#160;</a></span>BytesSinceSync</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint64_t c_FileMgr::FileListEntry_t::BytesSinceSync = 0</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -229,6 +248,22 @@ Public Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a8fcb29466cc88fbff5b58e39bc2779bc" name="a8fcb29466cc88fbff5b58e39bc2779bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8fcb29466cc88fbff5b58e39bc2779bc">&#9670;&#160;</a></span>IsOutputBufferTail</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool c_FileMgr::FileListEntry_t::IsOutputBufferTail = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>the buffer is the end of the output buffer, lent by OutputMgr::ReserveBufferTail() </p>
 
 </div>
 </div>

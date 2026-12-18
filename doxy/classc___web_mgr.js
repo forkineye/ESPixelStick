@@ -5,6 +5,7 @@ var classc___web_mgr =
     [ "~c_WebMgr", "classc___web_mgr.html#ac426ec3c9a62e516946e4cc20f5243d2", null ],
     [ "Begin", "classc___web_mgr.html#a078d26bad50a9051344ff07ad8e746d8", null ],
     [ "CreateAdminInfoFile", "classc___web_mgr.html#a8cabfe1c5b1f05b02d4112cb6b85978d", null ],
+    [ "FirmwareUpdateIsArriving", "classc___web_mgr.html#a8f417a0821ecf73a631d05aacfefacab", null ],
     [ "FirmwareUpload", "classc___web_mgr.html#a529c105b3389d78208078fd9c6847367", null ],
     [ "GetConfiguration", "classc___web_mgr.html#a8f1df03cc184b3c4ee9f5eae87940f7b", null ],
     [ "GetDeviceOptions", "classc___web_mgr.html#aa7afdb1150af1acd1dfdf7cfefffec97", null ],
@@ -29,6 +30,7 @@ var classc___web_mgr =
     [ "RequestReadConfigFile", "classc___web_mgr.html#a461cebce4ff284be5a268e7d36fffd05", null ],
     [ "ValidateConfig", "classc___web_mgr.html#a02d3fef6b783f26270959e68c8a3c787", null ],
     [ "efupdate", "classc___web_mgr.html#aeb7f891688b50a8ac2ac6865aec01006", null ],
+    [ "FirmwareUploadTimer", "classc___web_mgr.html#addaeaa5f20fa1f07dc61d54952ae9631", null ],
     [ "HasBeenInitialized", "classc___web_mgr.html#aec9409c6cf95e3b810fcaceb5032817a", null ],
     [ "pAlexaCallback", "classc___web_mgr.html#a3782b2eb5d97f8a003422e69bb8d19d9", null ],
     [ "pAlexaDevice", "classc___web_mgr.html#a29f8f2bc3fffe8b65384a145ab654b33", null ]

@@ -1,9 +1,10 @@
 <map id="c_InputCommon::~c_InputCommon" name="c_InputCommon::~c_InputCommon">
-<area shape="rect" id="Node000001" title=" " alt="" coords="5,35,230,60"/>
-<area shape="rect" id="Node000002" href="$classc___output_mgr.html#a7471954d6a26b6894c4066a424d8aec8" title=" " alt="" coords="278,35,444,60"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="230,45,262,45,262,50,230,50"/>
-<area shape="rect" id="Node000003" href="$classc___output_mgr.html#abc896c708fce43b559a42ba4e67c9976" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="494,5,676,31"/>
-<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="444,34,478,29,479,35,444,39"/>
-<area shape="rect" id="Node000004" href="$classc___output_mgr.html#a69daf5bf1409e257fa1164981903c04e" title="Get the address of the buffer into which the E1.31 handler will stuff data." alt="" coords="492,55,678,96"/>
-<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="444,55,477,59,476,65,444,60"/>
+<area shape="rect" id="Node000001" title=" " alt="" coords="5,43,230,68"/>
+<area shape="rect" id="Node000002" href="$classc___output_mgr.html#a7471954d6a26b6894c4066a424d8aec8" title=" " alt="" coords="278,43,444,68"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="230,53,262,53,262,58,230,58"/>
+<area shape="rect" id="Node000003" href="$classc___output_mgr.html#a9aa129dd6077ad48f807aaab43f67c52" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="492,5,705,31"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="444,40,497,31,498,37,445,45"/>
+<area shape="rect" id="Node000004" href="$classc___output_mgr.html#abe0292b6380f75279c4758c2b2e4e465" title=" " alt="" coords="496,79,702,104"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="445,65,495,73,494,78,444,71"/>
+<area shape="poly" id="edge4_Node000004_Node000004" title=" " alt="" coords="559,80,552,70,556,60,572,54,599,52,628,55,643,62,641,67,627,60,599,57,573,59,560,64,557,69,563,77"/>
 </map>

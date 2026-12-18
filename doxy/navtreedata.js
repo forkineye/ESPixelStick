@@ -57,22 +57,23 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "_ap_credentials_8cpp.html",
-"_const_names_8cpp.html#af22c2ba529ecb3b73ff345f8f119ebce",
-"_const_names_8hpp.html#ae083a5e9def6af78cb69e46ab533599a",
-"_g_p_i_o___defs___e_s_p32___d1___m_i_n_i___e_t_h_8hpp.html",
-"_g_p_i_o___defs___e_s_p32___lo_lin___d32___p_r_o___e_t_h_8hpp.html#a639c3538a0fd379beffa18dacae31fb7",
-"_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___q_u_a_d___a_e___plus__8_8hpp.html#a4cc131f118cd012226ab3667cd2cbb6b",
-"_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o___e_t_h___e_s_p_s_v3_8hpp.html#adaf0753131bfc7ffd9f67c5061606ed1",
-"_g_p_i_o___defs___e_s_p32___w_t32_e_t_h01_8hpp.html#a6566dcd940899ee7eafce954ae14e683",
-"_input_effect_engine_8cpp.html#a04336285f38337195901f0ea7c47e769",
-"_web_mgr_8cpp.html#a1566cbab7ed3269dd88fd34a6385824e",
-"classc___file_mgr.html#ad02883207cdebd5dae72ae7851127d39",
-"classc___input_f_p_p_remote.html#a2a56acde47495178be59070c79d037d5",
-"classc___input_mgr.html#ad79a53f450decdbcdc7c63ef2278bd1d",
-"classc___wi_fi_driver.html#a11cbfc5b295d14c77c3a33ebf11d6338",
-"classfsm___wi_fi__state___connected_to_a_p.html#a00bfcb4d08df3ab2cb72fed9f615a4d7",
-"globals_vars_o.html",
-"structc___input_f_p_p_remote_play_item_1_1_file_control__t.html"
+"_const_names_8cpp.html#ae74160797fdc6cd7854d72bbbc44f213",
+"_const_names_8hpp.html#ad088a71a39a0e6830097f582ddfa91ea",
+"_g_p_i_o___defs___e_s_p32___break_dance_v2_8hpp_source.html",
+"_g_p_i_o___defs___e_s_p32___k_a_8hpp.html#ad71d400bf3d1b998be16ce4c822a22ec",
+"_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___dig-_octa_8hpp.html#aac8484c1f4cc7cb788c03e1c3c1faade",
+"_g_p_i_o___defs___e_s_p32___q_u_i_n_l_e_d___u_n_o_8hpp.html#aea53898829210ed1fbac67d4aa855a6e",
+"_g_p_i_o___defs___e_s_p32___t_w_i_l_i_g_h_t_l_o_r_d_8hpp_source.html",
+"_g_p_i_o___defs___e_s_p32_s3___f_h4_r2_8hpp.html#aca6c98b14a61849654e93ee35fd1d1ab",
+"_output_g_s8208_8cpp.html",
+"class_fast_timer.html#abcba4aeca10d03ec192ba31b4e55025f",
+"classc___input_alexa.html#ad270dcf8c576ad08f142061be1ce39f9",
+"classc___input_f_p_p_remote.html#ac7febe8236ae28590cb80983cb4da490",
+"classc___network_mgr.html#a734bce5d4408855944972ff28b13569a",
+"classc___wi_fi_driver.html#a2ab27ff67fbc07746274f569a94dda75",
+"classfsm___wi_fi__state___boot.html#a2fb76784655583f1b5373e69810bc67c",
+"globals_type.html",
+"structc___input_effect_engine_1_1_effect_descriptor__t.html#ae28a3cb890c660c39e408582936f379b"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronisation';

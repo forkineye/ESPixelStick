@@ -1,0 +1,7 @@
+<map id="c_OutputMgr::ReleaseBufferTail" name="c_OutputMgr::ReleaseBufferTail">
+<area shape="rect" id="Node000001" title="the upload is done with the end of the buffer" alt="" coords="5,35,210,60"/>
+<area shape="rect" id="Node000002" href="$classc___output_mgr.html#abc896c708fce43b559a42ba4e67c9976" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="260,5,442,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="210,32,244,28,244,34,211,38"/>
+<area shape="rect" id="Node000003" href="$classc___output_mgr.html#a99b4520a367303ccd0372d5f9ccf30c1" title="Get the address of the buffer into which the E1.31 handler will stuff data." alt="" coords="258,55,444,96"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="211,57,242,60,242,66,210,62"/>
+</map>

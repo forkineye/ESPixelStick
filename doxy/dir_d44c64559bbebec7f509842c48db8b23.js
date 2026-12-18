@@ -11,6 +11,8 @@ var dir_d44c64559bbebec7f509842c48db8b23 =
     [ "ESPixelStick.h", "_e_s_pixel_stick_8h.html", "_e_s_pixel_stick_8h" ],
     [ "FastTimer.hpp", "_fast_timer_8hpp.html", "_fast_timer_8hpp" ],
     [ "FileMgr.hpp", "_file_mgr_8hpp.html", "_file_mgr_8hpp" ],
+    [ "FseqConverter.hpp", "_fseq_converter_8hpp.html", null ],
+    [ "FseqDecoder.hpp", "_fseq_decoder_8hpp.html", "_fseq_decoder_8hpp" ],
     [ "GPIO_Defs.hpp", "_g_p_i_o___defs_8hpp.html", null ],
     [ "memdebug.h", "memdebug_8h.html", "memdebug_8h" ],
     [ "UnzipFiles.hpp", "_unzip_files_8hpp.html", null ],

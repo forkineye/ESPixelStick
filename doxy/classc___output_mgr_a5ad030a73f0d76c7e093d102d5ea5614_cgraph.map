@@ -1,0 +1,10 @@
+<map id="c_OutputMgr::ReserveBufferTail" name="c_OutputMgr::ReserveBufferTail">
+<area shape="rect" id="Node000001" title="lend the last Size bytes of the buffer to a file upload while the outputs keep running; nullptr when ..." alt="" coords="5,31,211,56"/>
+<area shape="rect" id="Node000002" href="$classc___output_mgr.html#abc896c708fce43b559a42ba4e67c9976" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="510,5,692,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="174,27,258,16,381,10,495,11,495,16,381,15,259,21,175,33"/>
+<area shape="rect" id="Node000003" href="$classc___output_mgr.html#ab2beb49faa15d30094bb0ab423f12474" title="bytes at the end of the buffer that no configured output uses" alt="" coords="259,31,462,56"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="211,41,243,41,243,46,211,46"/>
+<area shape="rect" id="Node000004" href="$classc___output_mgr.html#a99b4520a367303ccd0372d5f9ccf30c1" title="Get the address of the buffer into which the E1.31 handler will stuff data." alt="" coords="267,80,454,121"/>
+<area shape="poly" id="edge4_Node000001_Node000004" title=" " alt="" coords="168,54,254,74,252,79,167,60"/>
+<area shape="poly" id="edge3_Node000003_Node000002" title=" " alt="" coords="462,30,494,27,495,32,463,35"/>
+</map>

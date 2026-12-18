@@ -2,7 +2,7 @@ var classc___output_pixel =
 [
     [ "ColorOffsets_s", "unionc___output_pixel_1_1_color_offsets__s.html", "unionc___output_pixel_1_1_color_offsets__s" ],
     [ "ColorOffsets_t", "classc___output_pixel.html#a6506a1363b425dc32816a233be211e2f", null ],
-    [ "c_OutputPixel", "classc___output_pixel.html#a5780ef4735ecf28c22dff9f2cf68ed36", null ],
+    [ "c_OutputPixel", "classc___output_pixel.html#ad11e18ea3a7a0d82210fd25aa4fddebc", null ],
     [ "~c_OutputPixel", "classc___output_pixel.html#a2a04e5cde945478f4f3e3b05a3572dd4", null ],
     [ "CalculateIntensityOffset", "classc___output_pixel.html#a96bafc94f784719059dba54b3f81d107", null ],
     [ "GetConfig", "classc___output_pixel.html#ac10e3bc6c2561bdd7a256e23d801ad75", null ],

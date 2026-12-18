@@ -1,0 +1,89 @@
+<map id="c_FileMgr::handleFileUploadNewFile" name="c_FileMgr::handleFileUploadNewFile">
+<area shape="rect" id="Node000001" title=" " alt="" coords="5,508,190,549"/>
+<area shape="rect" id="Node000002" href="$classc___file_mgr.html#ad2545a2e9a8e22194d4bf3e712528645" title=" " alt="" coords="238,360,431,386"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="116,506,168,457,201,430,236,407,273,389,275,394,239,411,204,435,171,461,120,510"/>
+<area shape="rect" id="Node000004" href="$classc___file_mgr.html#a5744b69d4ab94abb4a8839fa295153db" title=" " alt="" coords="760,724,929,765"/>
+<area shape="poly" id="edge35_Node000001_Node000004" title=" " alt="" coords="115,548,165,613,200,648,239,679,300,711,365,734,433,750,502,760,569,764,633,765,745,757,745,762,634,770,569,770,501,765,432,756,364,739,298,716,236,683,196,652,161,616,110,551"/>
+<area shape="rect" id="Node000005" href="$classc___file_mgr.html#a56a37e82a8da77e0ab8fb293779111ca" title=" " alt="" coords="1304,207,1433,232"/>
+<area shape="poly" id="edge37_Node000001_Node000005" title=" " alt="" coords="102,507,118,462,144,404,183,346,208,320,236,299,261,288,298,279,405,263,545,250,705,240,1034,225,1288,218,1288,224,1034,231,706,245,545,255,406,269,299,284,262,293,239,303,212,324,188,349,149,406,123,464,107,509"/>
+<area shape="rect" id="Node000008" href="$classc___output_mgr.html#a99b4520a367303ccd0372d5f9ccf30c1" title="Get the address of the buffer into which the E1.31 handler will stuff data." alt="" coords="1018,674,1204,714"/>
+<area shape="poly" id="edge36_Node000001_Node000008" title=" " alt="" coords="190,536,415,563,685,602,855,635,1006,667,1005,673,854,640,684,607,415,568,190,541"/>
+<area shape="rect" id="Node000009" href="$classc___file_mgr.html#a7a43a2cccd3db13e5a6678a2cc087096" title=" " alt="" coords="1296,624,1442,650"/>
+<area shape="poly" id="edge52_Node000001_Node000009" title=" " alt="" coords="109,549,127,591,155,646,192,704,240,755,322,823,359,849,395,868,433,883,475,893,523,899,580,901,846,901,906,899,956,894,1000,885,1040,872,1120,833,1217,776,1255,749,1291,718,1345,660,1349,663,1294,722,1258,753,1219,780,1123,838,1042,877,1002,890,957,899,906,904,846,906,580,906,523,904,474,898,431,888,393,873,356,853,319,828,236,759,188,707,150,649,122,593,104,551"/>
+<area shape="rect" id="Node000010" href="$classc___file_mgr.html#a3008d14fd822eaf0f4077de2c85d63a1" title=" " alt="" coords="502,156,661,182"/>
+<area shape="poly" id="edge34_Node000001_Node000010" title=" " alt="" coords="100,507,113,453,138,381,156,343,178,305,205,271,236,241,264,222,295,206,360,184,426,171,487,165,487,170,427,176,362,189,297,211,267,227,239,246,209,275,183,308,161,345,143,383,118,455,105,509"/>
+<area shape="rect" id="Node000022" href="$classc___output_mgr.html#a7471954d6a26b6894c4066a424d8aec8" title=" " alt="" coords="761,308,928,334"/>
+<area shape="poly" id="edge33_Node000001_Node000022" title=" " alt="" coords="105,507,123,470,151,425,189,380,212,361,236,345,304,317,375,297,449,286,521,282,592,283,658,287,767,302,767,307,657,292,592,288,522,287,449,292,376,303,306,322,239,350,215,365,193,384,156,428,128,473,110,510"/>
+<area shape="rect" id="Node000025" href="$classc___output_mgr.html#aa5fa47aab179e25649aa61acd159586d" title=" " alt="" coords="752,357,937,383"/>
+<area shape="poly" id="edge45_Node000001_Node000025" title=" " alt="" coords="148,506,237,476,361,447,459,432,558,420,684,400,763,384,764,389,685,405,559,425,460,437,362,452,238,481,150,511"/>
+<area shape="rect" id="Node000026" href="$classc___input_mgr.html#a8a195063dcc63c1fd8de7c14ab3bf0a2" title=" " alt="" coords="755,407,934,448"/>
+<area shape="poly" id="edge51_Node000001_Node000026" title=" " alt="" coords="190,514,740,439,741,444,190,519"/>
+<area shape="rect" id="Node000027" href="$classc___file_mgr.html#a220cf9ec9bdd0c1d47bf8dadd12b8cf7" title=" " alt="" coords="258,643,410,668"/>
+<area shape="poly" id="edge38_Node000001_Node000027" title=" " alt="" coords="139,547,297,633,294,638,136,552"/>
+<area shape="rect" id="Node000029" href="$classc___output_mgr.html#a5ad030a73f0d76c7e093d102d5ea5614" title="lend the last Size bytes of the buffer to a file upload while the outputs keep running; nullptr when ..." alt="" coords="479,941,684,967"/>
+<area shape="poly" id="edge46_Node000001_Node000029" title=" " alt="" coords="102,549,107,622,114,671,126,724,143,779,167,832,199,880,239,920,268,939,299,952,333,962,367,968,435,971,497,967,497,972,435,977,366,973,331,967,298,957,265,943,236,924,195,883,162,834,138,781,121,726,109,672,101,623,96,550"/>
+<area shape="rect" id="Node000031" href="$classc___file_mgr.html#a9ac4e92dfd051751630b186017601df1" title=" " alt="" coords="479,992,684,1018"/>
+<area shape="poly" id="edge53_Node000001_Node000031" title=" " alt="" coords="105,549,122,643,151,773,170,839,191,899,214,947,239,978,269,997,303,1011,338,1020,374,1025,446,1026,509,1018,510,1024,446,1031,374,1031,337,1025,301,1016,267,1002,236,981,210,950,186,901,165,841,146,775,116,644,99,550"/>
+<area shape="rect" id="Node000003" href="$classc___file_mgr.html#a98e34d829e7d324400091213a4416bf9" title=" " alt="" coords="504,617,659,643"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="350,384,559,604,555,608,347,388"/>
+<area shape="poly" id="edge9_Node000002_Node000010" title=" " alt="" coords="350,357,551,190,555,194,353,361"/>
+<area shape="rect" id="Node000021" href="$classc___file_mgr.html#aa02826a4e47d59eaef46a3b6781eaff6" title=" " alt="" coords="492,350,671,390"/>
+<area shape="poly" id="edge26_Node000002_Node000021" title=" " alt="" coords="432,369,477,369,477,374,432,374"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="644,641,686,660,701,673,710,686,719,699,734,711,747,718,745,723,731,715,715,702,706,689,697,677,683,664,642,646"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="659,616,981,562,1134,530,1187,515,1217,501,1247,474,1273,442,1296,408,1315,372,1343,302,1359,247,1364,248,1348,304,1320,374,1300,410,1278,446,1251,478,1219,506,1189,520,1135,535,982,567,660,621"/>
+<area shape="rect" id="Node000006" href="$classc___output_mgr.html#ac05d98da8cf6496c74a335d0ec2d0cde" title="the upload is done with the end of the buffer" alt="" coords="742,675,947,700"/>
+<area shape="poly" id="edge5_Node000003_Node000006" title=" " alt="" coords="645,641,768,668,767,673,643,646"/>
+<area shape="poly" id="edge8_Node000003_Node000009" title=" " alt="" coords="659,628,1280,633,1280,639,659,633"/>
+<area shape="rect" id="Node000007" href="$classc___output_mgr.html#abc896c708fce43b559a42ba4e67c9976" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="1020,941,1202,967"/>
+<area shape="poly" id="edge6_Node000006_Node000007" title=" " alt="" coords="936,699,958,711,986,734,1011,761,1053,820,1084,879,1103,926,1098,928,1079,881,1049,823,1007,764,983,738,955,715,933,703"/>
+<area shape="poly" id="edge7_Node000006_Node000008" title=" " alt="" coords="947,687,1002,689,1002,694,947,693"/>
+<area shape="poly" id="edge23_Node000010_Node000005" title=" " alt="" coords="661,168,910,178,1218,198,1289,206,1289,211,1218,203,909,183,661,174"/>
+<area shape="poly" id="edge25_Node000010_Node000009" title=" " alt="" coords="662,178,984,231,1136,264,1189,279,1220,293,1255,328,1285,368,1309,412,1328,457,1354,543,1366,608,1361,609,1349,544,1323,459,1304,414,1280,371,1251,331,1216,298,1187,284,1135,269,983,237,661,183"/>
+<area shape="rect" id="Node000011" href="$classc___file_mgr.html#a8b9e4f29a70fd6c831f07349a9c32ab0" title=" " alt="" coords="1029,105,1194,131"/>
+<area shape="poly" id="edge10_Node000010_Node000011" title=" " alt="" coords="661,156,732,148,1013,123,1013,128,733,153,662,161"/>
+<area shape="rect" id="Node000019" href="$classc___file_mgr.html#ade8a802526fefdce66be04cab5339668" title=" " alt="" coords="757,5,932,31"/>
+<area shape="poly" id="edge21_Node000010_Node000019" title=" " alt="" coords="592,154,648,98,687,66,731,40,745,34,747,39,734,45,690,71,651,102,596,158"/>
+<area shape="rect" id="Node000020" href="$classc___file_mgr.html#a3fdf68c5b20e2259f1f199ed25a021a1" title="a file was deleted from the card: sequences that had no room are worth a reboot" alt="" coords="732,55,957,80"/>
+<area shape="poly" id="edge24_Node000010_Node000020" title=" " alt="" coords="607,153,663,126,731,97,776,82,777,88,733,102,666,131,610,158"/>
+<area shape="poly" id="edge18_Node000011_Node000005" title=" " alt="" coords="1175,129,1219,148,1234,159,1244,171,1253,182,1267,192,1290,202,1288,207,1265,196,1249,185,1240,174,1231,163,1217,152,1173,134"/>
+<area shape="poly" id="edge20_Node000011_Node000009" title=" " alt="" coords="1128,130,1172,181,1220,250,1270,350,1311,452,1362,608,1357,610,1306,454,1265,352,1216,253,1167,184,1124,133"/>
+<area shape="rect" id="Node000012" href="$classc___file_mgr.html#aba69a5c788220655c30b1acdded70fbb" title=" " alt="" coords="1275,107,1462,132"/>
+<area shape="poly" id="edge11_Node000011_Node000012" title=" " alt="" coords="1194,116,1259,116,1259,122,1194,121"/>
+<area shape="rect" id="Node000015" href="$classc___file_mgr.html#a1baff36dda7c5f8949cdac8945e4ee93" title=" " alt="" coords="1266,156,1471,182"/>
+<area shape="poly" id="edge14_Node000011_Node000015" title=" " alt="" coords="1181,129,1286,150,1285,155,1180,134"/>
+<area shape="rect" id="Node000017" href="$main_8cpp.html#ace03924f16faf7e0c24590ede39ae2f2" title=" " alt="" coords="1329,8,1408,34"/>
+<area shape="poly" id="edge17_Node000011_Node000017" title=" " alt="" coords="1135,102,1193,73,1265,42,1313,29,1315,34,1267,47,1196,78,1138,107"/>
+<area shape="rect" id="Node000018" href="$classc___file_mgr.html#a9d269a5325ae97f480a9c8e7671c862e" title=" " alt="" coords="1275,57,1462,83"/>
+<area shape="poly" id="edge19_Node000011_Node000018" title=" " alt="" coords="1184,102,1280,84,1281,89,1185,107"/>
+<area shape="rect" id="Node000013" href="$classc___file_mgr.html#a44931172f6751a91e801c191d9e60fe7" title=" " alt="" coords="1519,107,1688,132"/>
+<area shape="poly" id="edge12_Node000012_Node000013" title=" " alt="" coords="1463,117,1504,117,1504,122,1463,122"/>
+<area shape="rect" id="Node000014" href="$_file_mgr_8cpp.html#a15d25de3b0f060367d791befbe964017" title=" " alt="" coords="1533,57,1674,83"/>
+<area shape="poly" id="edge13_Node000012_Node000014" title=" " alt="" coords="1433,103,1523,84,1524,89,1434,109"/>
+<area shape="rect" id="Node000016" href="$classc___file_mgr.html#a91d8ba978954c06f5448afb5c75f34b4" title=" " alt="" coords="1520,180,1687,206"/>
+<area shape="poly" id="edge15_Node000015_Node000016" title=" " alt="" coords="1472,177,1505,180,1504,185,1472,182"/>
+<area shape="poly" id="edge16_Node000016_Node000016" title=" " alt="" coords="1565,181,1557,171,1562,162,1577,155,1604,153,1632,156,1647,163,1644,168,1631,161,1603,159,1579,161,1565,165,1562,171,1569,178"/>
+<area shape="poly" id="edge22_Node000019_Node000011" title=" " alt="" coords="921,29,958,40,1021,66,1075,95,1073,100,1019,71,956,45,919,34"/>
+<area shape="poly" id="edge27_Node000021_Node000022" title=" " alt="" coords="671,351,757,335,758,340,672,356"/>
+<area shape="poly" id="edge31_Node000021_Node000025" title=" " alt="" coords="671,368,737,368,737,373,671,373"/>
+<area shape="poly" id="edge32_Node000021_Node000026" title=" " alt="" coords="672,387,741,402,740,407,671,392"/>
+<area shape="rect" id="Node000023" href="$classc___output_mgr.html#a9aa129dd6077ad48f807aaab43f67c52" title="Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data." alt="" coords="1005,308,1218,334"/>
+<area shape="poly" id="edge28_Node000022_Node000023" title=" " alt="" coords="928,318,989,318,989,324,928,324"/>
+<area shape="rect" id="Node000024" href="$classc___output_mgr.html#abe0292b6380f75279c4758c2b2e4e465" title=" " alt="" coords="1008,381,1214,407"/>
+<area shape="poly" id="edge29_Node000022_Node000024" title=" " alt="" coords="914,332,957,342,1058,373,1057,378,956,347,912,337"/>
+<area shape="poly" id="edge30_Node000024_Node000024" title=" " alt="" coords="1069,383,1061,373,1066,363,1083,357,1111,355,1143,357,1159,365,1157,369,1142,363,1111,360,1084,362,1069,367,1066,372,1073,379"/>
+<area shape="poly" id="edge39_Node000027_Node000003" title=" " alt="" coords="411,645,488,637,489,642,411,650"/>
+<area shape="poly" id="edge42_Node000027_Node000004" title=" " alt="" coords="411,662,539,679,685,704,750,718,748,723,684,709,539,684,410,667"/>
+<area shape="poly" id="edge43_Node000027_Node000005" title=" " alt="" coords="370,640,478,602,551,584,643,566,856,526,964,504,1065,479,1151,450,1217,417,1263,378,1301,331,1332,284,1353,245,1357,247,1336,287,1306,334,1267,382,1219,422,1153,455,1067,484,966,509,857,532,644,571,552,589,480,607,372,645"/>
+<area shape="poly" id="edge44_Node000027_Node000009" title=" " alt="" coords="351,667,404,712,440,736,480,754,549,777,609,791,662,798,713,799,821,790,956,774,1090,760,1146,748,1217,724,1282,692,1336,657,1339,661,1285,696,1219,729,1148,753,1090,766,957,779,821,795,714,804,662,803,608,796,548,782,478,759,438,740,401,716,347,671"/>
+<area shape="rect" id="Node000028" href="$classc___file_mgr.html#a02e1ea347dc4fb24bdc43aa282d5a665" title=" " alt="" coords="482,719,682,744"/>
+<area shape="poly" id="edge40_Node000027_Node000028" title=" " alt="" coords="380,666,524,711,522,716,378,671"/>
+<area shape="poly" id="edge41_Node000028_Node000004" title=" " alt="" coords="683,734,745,737,744,742,682,739"/>
+<area shape="poly" id="edge47_Node000029_Node000007" title=" " alt="" coords="685,952,1005,952,1005,957,685,957"/>
+<area shape="poly" id="edge50_Node000029_Node000008" title=" " alt="" coords="611,938,760,870,955,774,1058,720,1060,725,958,779,762,875,613,943"/>
+<area shape="rect" id="Node000030" href="$classc___output_mgr.html#ab2beb49faa15d30094bb0ab423f12474" title="bytes at the end of the buffer that no configured output uses" alt="" coords="743,992,946,1018"/>
+<area shape="poly" id="edge48_Node000029_Node000030" title=" " alt="" coords="653,965,760,986,759,991,652,970"/>
+<area shape="poly" id="edge49_Node000030_Node000007" title=" " alt="" coords="915,989,1025,968,1026,973,916,994"/>
+<area shape="poly" id="edge54_Node000031_Node000030" title=" " alt="" coords="685,1002,727,1002,727,1008,685,1008"/>
+<area shape="rect" id="Node000032" href="$classc___output_mgr.html#af51d320d8e9eb92961d6ccc830ef769e" title="an upload holds the end of the buffer right now" alt="" coords="760,1042,929,1082"/>
+<area shape="poly" id="edge55_Node000031_Node000032" title=" " alt="" coords="645,1016,746,1038,744,1043,643,1021"/>
+</map>
