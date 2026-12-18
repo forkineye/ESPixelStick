@@ -1195,6 +1195,15 @@ void c_FPPDiscovery::GetSysInfoJSON (JsonObject & jsonResponse)
     // JsonWrite(jsonResponse, F ("zip"),          false);
 #endif // def SUPPORT_UNZIP
 
+#ifdef SUPPORT_FSEQ_CONVERT
+    // The compressions of an FSEQ V2 file that this controller converts by itself once the file is on the card.
+    // A sequencer that knows this key can send the compressed sequence as it is, in place of a zip archive or of
+    // the uncompressed file.
+    JsonArray jsonFseqCompression = jsonResponse[F ("fseqCompression")].to<JsonArray> ();
+    jsonFseqCompression.add (F ("zstd"));
+    jsonFseqCompression.add (F ("zlib"));
+#endif // def SUPPORT_FSEQ_CONVERT
+
     JsonObject jsonResponseUtilization = jsonResponse[F ("Utilization")].to<JsonObject> ();
     // FPP shows this field as the percentage of memory in use
 #ifdef ARDUINO_ARCH_ESP8266
