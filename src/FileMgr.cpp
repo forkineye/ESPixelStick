@@ -2484,6 +2484,7 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
 	    }
 
 	    FoundZipFile |= IsCompressed(EntryName);
+        const char * FileStatus = nullptr;
 #ifdef SUPPORT_UNZIP
         if (IsCompressed(EntryName))
         {
@@ -2491,6 +2492,7 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
         }
 #endif // def SUPPORT_UNZIP
 #ifdef SUPPORT_FSEQ_CONVERT
+        // what the file is to the player: the page marks the ones that are not ready
         int      FailureCode = FSEQ_DECODER_OK;
         bool     WillRetry   = false;
         c_FseqConverter::FileState_t FileState = c_FseqConverter::GetFileState (EntryName, CurrentEntry, nullptr, &FailureCode, &WillRetry);
@@ -2512,6 +2514,7 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
                 ++NumFilesWithoutRoom;
             }
         }
+        FileStatus = c_FseqConverter::GetFileStateName (FileState, FailureCode);
 #endif // def SUPPORT_FSEQ_CONVERT
         usedBytes += CurrentEntry.size ();
 
@@ -2537,6 +2540,10 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
 	    Entry["name"]   = EntryName;
 	    Entry["date"]   = makeTime(tm);
 	    Entry["length"] = CurrentEntry.size ();
+        if (nullptr != FileStatus)
+        {
+            Entry["status"] = FileStatus;
+        }
 	
 	    if (numFiles)
 	    {

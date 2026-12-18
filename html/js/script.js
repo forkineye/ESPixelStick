@@ -997,14 +997,16 @@ async function ProcessGetFileListResponse(JsonData) {
         let NamePattern = '<td><output type="text" id="FileName_' + (CurrentRowId) + '"></td>';
         let DatePattern = '<td><output type="text" id="FileDate_' + (CurrentRowId) + '"></td>';
         let SizePattern = '<td><output type="text" id="FileSize_' + (CurrentRowId) + '"></td>';
+        let StatusPattern = '<td><output type="text" id="FileStatus_' + (CurrentRowId) + '"></td>';
 
-        let rowPattern = '<tr>' + SelectedPattern + NamePattern + DatePattern + SizePattern + '</tr>';
+        let rowPattern = '<tr>' + SelectedPattern + NamePattern + DatePattern + SizePattern + StatusPattern + '</tr>';
         $('#FileManagementTable').append(rowPattern);
 
         try {
             $('#FileName_' + (CurrentRowId)).val(file.name);
             $('#FileDate_' + (CurrentRowId)).val(new Date(file.date * 1000).toLocaleString());
             $('#FileSize_' + (CurrentRowId)).val(file.length.toLocaleString());
+            ShowFileStatus('#FileStatus_' + (CurrentRowId), file.status);
             Fseq_File_List.push(file);
         }
         catch
@@ -1018,6 +1020,33 @@ async function ProcessGetFileListResponse(JsonData) {
     SetServerTime();
 
 } // ProcessGetFileListResponse
+
+// What the controller says about a file the player cannot use as it is. Files without a status are ready.
+function ShowFileStatus(jqSelector, status) {
+    const StatusText = {
+        "convert":     "Compressed: converted at the next restart",
+        "noroom":      "Compressed: no room on the SD card to convert it",
+        "damaged":     "Compressed: damaged, could not be converted",
+        "memory":      "Compressed: not enough memory to convert it",
+        "carderror":   "Compressed: SD card error during the conversion",
+        "unsupported": "Compressed in a way this controller cannot convert",
+        "toolarge":    "Compressed: larger than 4 GB once converted",
+        "readonly":    "Compressed: read only, so it cannot be replaced",
+        "name":        "Compressed: the name is too long or cannot be opened",
+        "interrupted": "Compressed: the controller was reset while converting it",
+        "short":       "Incomplete: shorter than its header says"
+    };
+
+    if (({}.hasOwnProperty.call(StatusText, status))) {
+        $(jqSelector).val(StatusText[status]);
+        // waiting is normal, the rest needs somebody to act
+        $(jqSelector).css("color", ("convert" === status) ? "darkorange" : "red");
+        $(jqSelector).css("font-weight", "bold");
+    }
+    else {
+        $(jqSelector).val("");
+    }
+} // ShowFileStatus
 
 async function RequestFileDeletion() {
 
@@ -2436,6 +2465,28 @@ function ProcessReceivedJsonStatusMessage(JsonStat) {
     else {
         $('#i_temperature').addClass("hidden");
         $('#x_temperature').addClass("hidden");
+    }
+
+    if ({}.hasOwnProperty.call(System, 'fseqconvert')) {
+        let Convert = System.fseqconvert;
+        // a count of 0 is an archive that waits to be unpacked
+        let Text = (0 === Convert.count) ? "An uploaded archive. " :
+            Convert.count + ((1 === Convert.count) ? " file, " : " files, ") + BytesToMB(Convert.kb * 1024) + " MB. ";
+        if (Convert.seconds >= 0) {
+            Text += "Restarting in " + Convert.seconds + " s to process; offline until that is done.";
+        }
+        else if (-2 === Convert.seconds) {
+            // a restart is planned and held off: the controller is playing, receiving data or being uploaded to
+            Text += "Restart waiting for idle controller or next restart.";
+        }
+        else {
+            Text += "Processed at the next restart.";
+        }
+        $('#x_fseqconvert').text(Text);
+        $('#r_fseqconvert').removeClass("hidden");
+    }
+    else {
+        $('#r_fseqconvert').addClass("hidden");
     }
 
     if (true === System.SDinstalled) {
