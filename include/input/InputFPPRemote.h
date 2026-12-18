@@ -50,6 +50,7 @@ class c_InputFPPRemote : public c_InputCommon
       void FppSyncRemoteFilePlay  (String & FileName, uint32_t ElapsedTimeMS);
       void GetFppRemotePlayStatus (JsonObject& jsonStatus);
       bool IsIdle();
+      bool HasFileName(); ///< the player exists and has been given a sequence to play
       bool AllowedToPlayRemoteFile();
       bool IsPlayingFile (const String & FileName); ///< the player has this sequence open
 

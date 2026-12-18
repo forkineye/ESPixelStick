@@ -31,85 +31,87 @@ void testEverySourceMethodAndSubcallContract()
     std::string source_30 = readCompleteContractSource("src/EFUpdate.cpp");
     std::string source_31 = readCompleteContractSource("src/FastTimer.cpp");
     std::string source_32 = readCompleteContractSource("src/FileMgr.cpp");
-    std::string source_33 = readCompleteContractSource("src/input/externalInput.cpp");
-    std::string source_34 = readCompleteContractSource("src/input/InputAlexa.cpp");
-    std::string source_35 = readCompleteContractSource("src/input/InputArtnet.cpp");
-    std::string source_36 = readCompleteContractSource("src/input/InputCommon.cpp");
-    std::string source_37 = readCompleteContractSource("src/input/InputDDP.cpp");
-    std::string source_38 = readCompleteContractSource("src/input/InputDisabled.cpp");
-    std::string source_39 = readCompleteContractSource("src/input/InputE131.cpp");
-    std::string source_40 = readCompleteContractSource("src/input/InputEffectEngine.cpp");
-    std::string source_41 = readCompleteContractSource("src/input/InputFPPRemote.cpp");
-    std::string source_42 = readCompleteContractSource("src/input/InputFPPRemotePlayEffect.cpp");
-    std::string source_43 = readCompleteContractSource("src/input/InputFPPRemotePlayEffectFsm.cpp");
-    std::string source_44 = readCompleteContractSource("src/input/InputFPPRemotePlayFile.cpp");
-    std::string source_45 = readCompleteContractSource("src/input/InputFPPRemotePlayFileFsm.cpp");
-    std::string source_46 = readCompleteContractSource("src/input/InputFPPRemotePlayItem.cpp");
-    std::string source_47 = readCompleteContractSource("src/input/InputFPPRemotePlayList.cpp");
-    std::string source_48 = readCompleteContractSource("src/input/InputFPPRemotePlayListFsm.cpp");
-    std::string source_49 = readCompleteContractSource("src/input/InputMgr.cpp");
-    std::string source_50 = readCompleteContractSource("src/input/InputMQTT.cpp");
-    std::string source_51 = readCompleteContractSource("src/main.cpp");
-    std::string source_52 = readCompleteContractSource("src/network/ApCredentials.cpp");
-    std::string source_53 = readCompleteContractSource("src/network/EthernetDriver.cpp");
-    std::string source_54 = readCompleteContractSource("src/network/NetworkMgr.cpp");
-    std::string source_55 = readCompleteContractSource("src/network/WiFiDriver.cpp");
-    std::string source_56 = readCompleteContractSource("src/output/OutputAPA102.cpp");
-    std::string source_57 = readCompleteContractSource("src/output/OutputAPA102Spi.cpp");
-    std::string source_58 = readCompleteContractSource("src/output/OutputCommon.cpp");
-    std::string source_59 = readCompleteContractSource("src/output/OutputDisabled.cpp");
-    std::string source_60 = readCompleteContractSource("src/output/OutputGECE.cpp");
-    std::string source_61 = readCompleteContractSource("src/output/OutputGECEI2S.cpp");
-    std::string source_62 = readCompleteContractSource("src/output/OutputGECERmt.cpp");
-    std::string source_63 = readCompleteContractSource("src/output/OutputGECEUart.cpp");
-    std::string source_64 = readCompleteContractSource("src/output/OutputGrinch.cpp");
-    std::string source_65 = readCompleteContractSource("src/output/OutputGrinchSpi.cpp");
-    std::string source_66 = readCompleteContractSource("src/output/OutputGS8208.cpp");
-    std::string source_67 = readCompleteContractSource("src/output/OutputGS8208I2S.cpp");
-    std::string source_68 = readCompleteContractSource("src/output/OutputGS8208Rmt.cpp");
-    std::string source_69 = readCompleteContractSource("src/output/OutputGS8208Uart.cpp");
-    std::string source_70 = readCompleteContractSource("src/output/OutputI2S.cpp");
-    std::string source_71 = readCompleteContractSource("src/output/OutputMgr.cpp");
-    std::string source_72 = readCompleteContractSource("src/output/OutputPixel.cpp");
-    std::string source_73 = readCompleteContractSource("src/output/OutputRelay.cpp");
-    std::string source_74 = readCompleteContractSource("src/output/OutputRmtV4.cpp");
-    std::string source_75 = readCompleteContractSource("src/output/OutputRmtV5.cpp");
-    std::string source_76 = readCompleteContractSource("src/output/OutputSerial.cpp");
-    std::string source_77 = readCompleteContractSource("src/output/OutputSerialI2S.cpp");
-    std::string source_78 = readCompleteContractSource("src/output/OutputSerialRmt.cpp");
-    std::string source_79 = readCompleteContractSource("src/output/OutputSerialUart.cpp");
-    std::string source_80 = readCompleteContractSource("src/output/OutputServoPCA9685.cpp");
-    std::string source_81 = readCompleteContractSource("src/output/OutputSpi.cpp");
-    std::string source_82 = readCompleteContractSource("src/output/OutputTLS3001.cpp");
-    std::string source_83 = readCompleteContractSource("src/output/OutputTLS3001I2S.cpp");
-    std::string source_84 = readCompleteContractSource("src/output/OutputTLS3001Rmt.cpp");
-    std::string source_85 = readCompleteContractSource("src/output/OutputTM1814.cpp");
-    std::string source_86 = readCompleteContractSource("src/output/OutputTM1814I2S.cpp");
-    std::string source_87 = readCompleteContractSource("src/output/OutputTM1814Rmt.cpp");
-    std::string source_88 = readCompleteContractSource("src/output/OutputTM1814Uart.cpp");
-    std::string source_89 = readCompleteContractSource("src/output/OutputUart.cpp");
-    std::string source_90 = readCompleteContractSource("src/output/OutputUCS1903.cpp");
-    std::string source_91 = readCompleteContractSource("src/output/OutputUCS1903I2S.cpp");
-    std::string source_92 = readCompleteContractSource("src/output/OutputUCS1903Rmt.cpp");
-    std::string source_93 = readCompleteContractSource("src/output/OutputUCS1903Uart.cpp");
-    std::string source_94 = readCompleteContractSource("src/output/OutputUCS8903.cpp");
-    std::string source_95 = readCompleteContractSource("src/output/OutputUCS8903I2S.cpp");
-    std::string source_96 = readCompleteContractSource("src/output/OutputUCS8903Rmt.cpp");
-    std::string source_97 = readCompleteContractSource("src/output/OutputUCS8903Uart.cpp");
-    std::string source_98 = readCompleteContractSource("src/output/OutputWS2801.cpp");
-    std::string source_99 = readCompleteContractSource("src/output/OutputWS2801Spi.cpp");
-    std::string source_100 = readCompleteContractSource("src/output/OutputWS2805.cpp");
-    std::string source_101 = readCompleteContractSource("src/output/OutputWS2805I2S.cpp");
-    std::string source_102 = readCompleteContractSource("src/output/OutputWS2805Rmt.cpp");
-    std::string source_103 = readCompleteContractSource("src/output/OutputWS2805Uart.cpp");
-    std::string source_104 = readCompleteContractSource("src/output/OutputWS2811.cpp");
-    std::string source_105 = readCompleteContractSource("src/output/OutputWS2811I2S.cpp");
-    std::string source_106 = readCompleteContractSource("src/output/OutputWS2811Rmt.cpp");
-    std::string source_107 = readCompleteContractSource("src/output/OutputWS2811Uart.cpp");
-    std::string source_108 = readCompleteContractSource("src/service/FPPDiscovery.cpp");
-    std::string source_109 = readCompleteContractSource("src/service/SensorDS18B20.cpp");
-    std::string source_110 = readCompleteContractSource("src/UnzipFiles.cpp");
-    std::string source_111 = readCompleteContractSource("src/WebMgr.cpp");
+    std::string source_33 = readCompleteContractSource("src/FseqConverter.cpp");
+    std::string source_34 = readCompleteContractSource("src/FseqDecoder.cpp");
+    std::string source_35 = readCompleteContractSource("src/input/externalInput.cpp");
+    std::string source_36 = readCompleteContractSource("src/input/InputAlexa.cpp");
+    std::string source_37 = readCompleteContractSource("src/input/InputArtnet.cpp");
+    std::string source_38 = readCompleteContractSource("src/input/InputCommon.cpp");
+    std::string source_39 = readCompleteContractSource("src/input/InputDDP.cpp");
+    std::string source_40 = readCompleteContractSource("src/input/InputDisabled.cpp");
+    std::string source_41 = readCompleteContractSource("src/input/InputE131.cpp");
+    std::string source_42 = readCompleteContractSource("src/input/InputEffectEngine.cpp");
+    std::string source_43 = readCompleteContractSource("src/input/InputFPPRemote.cpp");
+    std::string source_44 = readCompleteContractSource("src/input/InputFPPRemotePlayEffect.cpp");
+    std::string source_45 = readCompleteContractSource("src/input/InputFPPRemotePlayEffectFsm.cpp");
+    std::string source_46 = readCompleteContractSource("src/input/InputFPPRemotePlayFile.cpp");
+    std::string source_47 = readCompleteContractSource("src/input/InputFPPRemotePlayFileFsm.cpp");
+    std::string source_48 = readCompleteContractSource("src/input/InputFPPRemotePlayItem.cpp");
+    std::string source_49 = readCompleteContractSource("src/input/InputFPPRemotePlayList.cpp");
+    std::string source_50 = readCompleteContractSource("src/input/InputFPPRemotePlayListFsm.cpp");
+    std::string source_51 = readCompleteContractSource("src/input/InputMgr.cpp");
+    std::string source_52 = readCompleteContractSource("src/input/InputMQTT.cpp");
+    std::string source_53 = readCompleteContractSource("src/main.cpp");
+    std::string source_54 = readCompleteContractSource("src/network/ApCredentials.cpp");
+    std::string source_55 = readCompleteContractSource("src/network/EthernetDriver.cpp");
+    std::string source_56 = readCompleteContractSource("src/network/NetworkMgr.cpp");
+    std::string source_57 = readCompleteContractSource("src/network/WiFiDriver.cpp");
+    std::string source_58 = readCompleteContractSource("src/output/OutputAPA102.cpp");
+    std::string source_59 = readCompleteContractSource("src/output/OutputAPA102Spi.cpp");
+    std::string source_60 = readCompleteContractSource("src/output/OutputCommon.cpp");
+    std::string source_61 = readCompleteContractSource("src/output/OutputDisabled.cpp");
+    std::string source_62 = readCompleteContractSource("src/output/OutputGECE.cpp");
+    std::string source_63 = readCompleteContractSource("src/output/OutputGECEI2S.cpp");
+    std::string source_64 = readCompleteContractSource("src/output/OutputGECERmt.cpp");
+    std::string source_65 = readCompleteContractSource("src/output/OutputGECEUart.cpp");
+    std::string source_66 = readCompleteContractSource("src/output/OutputGrinch.cpp");
+    std::string source_67 = readCompleteContractSource("src/output/OutputGrinchSpi.cpp");
+    std::string source_68 = readCompleteContractSource("src/output/OutputGS8208.cpp");
+    std::string source_69 = readCompleteContractSource("src/output/OutputGS8208I2S.cpp");
+    std::string source_70 = readCompleteContractSource("src/output/OutputGS8208Rmt.cpp");
+    std::string source_71 = readCompleteContractSource("src/output/OutputGS8208Uart.cpp");
+    std::string source_72 = readCompleteContractSource("src/output/OutputI2S.cpp");
+    std::string source_73 = readCompleteContractSource("src/output/OutputMgr.cpp");
+    std::string source_74 = readCompleteContractSource("src/output/OutputPixel.cpp");
+    std::string source_75 = readCompleteContractSource("src/output/OutputRelay.cpp");
+    std::string source_76 = readCompleteContractSource("src/output/OutputRmtV4.cpp");
+    std::string source_77 = readCompleteContractSource("src/output/OutputRmtV5.cpp");
+    std::string source_78 = readCompleteContractSource("src/output/OutputSerial.cpp");
+    std::string source_79 = readCompleteContractSource("src/output/OutputSerialI2S.cpp");
+    std::string source_80 = readCompleteContractSource("src/output/OutputSerialRmt.cpp");
+    std::string source_81 = readCompleteContractSource("src/output/OutputSerialUart.cpp");
+    std::string source_82 = readCompleteContractSource("src/output/OutputServoPCA9685.cpp");
+    std::string source_83 = readCompleteContractSource("src/output/OutputSpi.cpp");
+    std::string source_84 = readCompleteContractSource("src/output/OutputTLS3001.cpp");
+    std::string source_85 = readCompleteContractSource("src/output/OutputTLS3001I2S.cpp");
+    std::string source_86 = readCompleteContractSource("src/output/OutputTLS3001Rmt.cpp");
+    std::string source_87 = readCompleteContractSource("src/output/OutputTM1814.cpp");
+    std::string source_88 = readCompleteContractSource("src/output/OutputTM1814I2S.cpp");
+    std::string source_89 = readCompleteContractSource("src/output/OutputTM1814Rmt.cpp");
+    std::string source_90 = readCompleteContractSource("src/output/OutputTM1814Uart.cpp");
+    std::string source_91 = readCompleteContractSource("src/output/OutputUart.cpp");
+    std::string source_92 = readCompleteContractSource("src/output/OutputUCS1903.cpp");
+    std::string source_93 = readCompleteContractSource("src/output/OutputUCS1903I2S.cpp");
+    std::string source_94 = readCompleteContractSource("src/output/OutputUCS1903Rmt.cpp");
+    std::string source_95 = readCompleteContractSource("src/output/OutputUCS1903Uart.cpp");
+    std::string source_96 = readCompleteContractSource("src/output/OutputUCS8903.cpp");
+    std::string source_97 = readCompleteContractSource("src/output/OutputUCS8903I2S.cpp");
+    std::string source_98 = readCompleteContractSource("src/output/OutputUCS8903Rmt.cpp");
+    std::string source_99 = readCompleteContractSource("src/output/OutputUCS8903Uart.cpp");
+    std::string source_100 = readCompleteContractSource("src/output/OutputWS2801.cpp");
+    std::string source_101 = readCompleteContractSource("src/output/OutputWS2801Spi.cpp");
+    std::string source_102 = readCompleteContractSource("src/output/OutputWS2805.cpp");
+    std::string source_103 = readCompleteContractSource("src/output/OutputWS2805I2S.cpp");
+    std::string source_104 = readCompleteContractSource("src/output/OutputWS2805Rmt.cpp");
+    std::string source_105 = readCompleteContractSource("src/output/OutputWS2805Uart.cpp");
+    std::string source_106 = readCompleteContractSource("src/output/OutputWS2811.cpp");
+    std::string source_107 = readCompleteContractSource("src/output/OutputWS2811I2S.cpp");
+    std::string source_108 = readCompleteContractSource("src/output/OutputWS2811Rmt.cpp");
+    std::string source_109 = readCompleteContractSource("src/output/OutputWS2811Uart.cpp");
+    std::string source_110 = readCompleteContractSource("src/service/FPPDiscovery.cpp");
+    std::string source_111 = readCompleteContractSource("src/service/SensorDS18B20.cpp");
+    std::string source_112 = readCompleteContractSource("src/UnzipFiles.cpp");
+    std::string source_113 = readCompleteContractSource("src/WebMgr.cpp");
 
     const std::vector<std::string> methods = {
         "AsyncWebServer::setMinFreeHeapForRequests",
@@ -233,12 +235,15 @@ void testEverySourceMethodAndSubcallContract()
         "c_FileMgr::GetSdInfo",
         "c_FileMgr::GetStatus",
         "c_FileMgr::InitSdFileList",
+        "c_FileMgr::IsBusyForFileConversion",
         "c_FileMgr::IsCompressed",
         "c_FileMgr::LoadFlashFile",
         "c_FileMgr::LockSd",
         "c_FileMgr::NetworkStateChanged",
+        "c_FileMgr::NoteCardRoomChanged",
         "c_FileMgr::OpenSdFile",
         "c_FileMgr::Poll",
+        "c_FileMgr::PollFileConversion",
         "c_FileMgr::PowerCycleSdCard",
         "c_FileMgr::ReadFlashFile",
         "c_FileMgr::ReadSdFile",
@@ -266,6 +271,31 @@ void testEverySourceMethodAndSubcallContract()
         "c_FileMgr::listDir",
         "c_FileMgr::printDirectory",
         "c_FileMgr::~c_FileMgr",
+        "c_FseqConverter::Alloc",
+        "c_FseqConverter::BeginOutput",
+        "c_FseqConverter::ConvertFile",
+        "c_FseqConverter::CopyFileTimes",
+        "c_FseqConverter::FindWork",
+        "c_FseqConverter::FinishRename",
+        "c_FseqConverter::ForgetFile",
+        "c_FseqConverter::GetFileState",
+        "c_FseqConverter::GetFileStateName",
+        "c_FseqConverter::InputSize",
+        "c_FseqConverter::KeepWatchdogFed",
+        "c_FseqConverter::NeedsConversion",
+        "c_FseqConverter::NoteInterruptedConversion",
+        "c_FseqConverter::PrepareRecord",
+        "c_FseqConverter::ReadInput",
+        "c_FseqConverter::ReadOutput",
+        "c_FseqConverter::Release",
+        "c_FseqConverter::RemoveLeftover",
+        "c_FseqConverter::RemoveWorkingFile",
+        "c_FseqConverter::ReplaceWithConverted",
+        "c_FseqConverter::ReportFailure",
+        "c_FseqConverter::Run",
+        "c_FseqConverter::WriteOutput",
+        "c_FseqConverter::c_FseqConverter",
+        "c_FseqConverter::~c_FseqConverter",
         "c_InputAlexa::Begin",
         "c_InputAlexa::GetConfig",
         "c_InputAlexa::GetStatus",
@@ -380,6 +410,7 @@ void testEverySourceMethodAndSubcallContract()
         "c_InputFPPRemote::GetConfig",
         "c_InputFPPRemote::GetFppRemotePlayStatus",
         "c_InputFPPRemote::GetStatus",
+        "c_InputFPPRemote::HasFileName",
         "c_InputFPPRemote::IsIdle",
         "c_InputFPPRemote::IsPlayingFile",
         "c_InputFPPRemote::PlayNextFile",
@@ -1233,9 +1264,11 @@ void testEverySourceMethodAndSubcallContract()
         "AP",
         "ARDUINO_ARCH_ESP8266",
         "AbortSdFileUpload",
+        "AddFailure",
         "AddFseqListEntry",
         "AddToProtocolClassList",
         "AdvertiseNewState",
+        "Alloc",
         "AllocateInput",
         "AllocatePlayer",
         "AllocatePort",
@@ -1246,11 +1279,15 @@ void testEverySourceMethodAndSubcallContract()
         "AsyncBasicResponse",
         "AsyncServer",
         "AsyncUDP",
+        "At",
         "BIT",
         "BOOT_TRACE",
         "BSSID",
         "BSSIDstr",
+        "BackInit",
         "Begin",
+        "BeginOutput",
+        "Bits",
         "BlankTimerHasExpired",
         "BootTrace",
         "BootTraceCanWrite",
@@ -1280,14 +1317,19 @@ void testEverySourceMethodAndSubcallContract()
         "CloseSdFile",
         "CloseZipFile",
         "ColorHasReachedTarget",
+        "CompressedBlock",
         "ConditionalIncrementColor",
         "ConnrectFilename",
+        "Convert",
         "ConvertErrorToString",
+        "ConvertFile",
+        "CopyFileTimes",
         "Copyright",
         "CreateAdminInfoFile",
         "CreateJsonConfig",
         "CreateNewConfig",
         "CreateSdFileHandle",
+        "DAMAGED",
         "DATE",
         "DEBUGV",
         "DEBUG_FILE_HANDLE",
@@ -1301,6 +1343,7 @@ void testEverySourceMethodAndSubcallContract()
         "DeleteSdFile",
         "DescribeSdCardToUser",
         "Device",
+        "DidWork",
         "Disable",
         "DisableRmtInterrupts",
         "Done",
@@ -1320,6 +1363,9 @@ void testEverySourceMethodAndSubcallContract()
         "EndBreak",
         "EspalexaDevice",
         "F",
+        "FSQ_ROM16",
+        "FSQ_ROM32",
+        "FSQ_ROM8",
         "FS_DATE",
         "FS_DAY",
         "FS_HOUR",
@@ -1328,18 +1374,28 @@ void testEverySourceMethodAndSubcallContract()
         "FS_SECOND",
         "FS_TIME",
         "FS_YEAR",
+        "Fail",
         "FeedWDT",
         "FileListFindSdFileHandle",
+        "FindFailure",
         "FindFirstZipFile",
         "FindJsonChannelConfig",
+        "FindRecordLine",
+        "FindWork",
+        "FinishRename",
+        "FirmwareUpdateIsArriving",
         "FirmwareUpload",
         "FlashFileExists",
         "FlushSdFileBuf",
         "ForceFrameReset",
         "ForgetInputFPPRemotePlayFile",
+        "FormatRecordLine",
         "FppStopRemoteFilePlay",
         "FppSyncRemoteFilePlay",
         "FrameResetIsNeeded",
+        "FseBuild",
+        "FseRead",
+        "FseqDecoderRun",
         "GECE_SET_ADDRESS",
         "GECE_SET_BLUE",
         "GECE_SET_BRIGHTNESS",
@@ -1348,6 +1404,7 @@ void testEverySourceMethodAndSubcallContract()
         "GET_PERI_REG_MASK",
         "GenerateBreak",
         "GenerateFppSyncMsg",
+        "Get",
         "GetBufferAddress",
         "GetBufferSize",
         "GetBufferTailSize",
@@ -1359,6 +1416,8 @@ void testEverySourceMethodAndSubcallContract()
         "GetEffectList",
         "GetEngineConfig",
         "GetFileName",
+        "GetFileStamp",
+        "GetFileState",
         "GetFppRemotePlayStatus",
         "GetFrameStartTimeInMicroSec",
         "GetFsmTimer",
@@ -1411,7 +1470,13 @@ void testEverySourceMethodAndSubcallContract()
         "GetlocalIP",
         "Give",
         "Handler",
+        "HasFileName",
         "HeaderTypeCode",
+        "HighBit",
+        "HistAt",
+        "HistLoad",
+        "HuffConstruct",
+        "HuffDecode",
         "I2S_DEBUG_COUNTER",
         "I2S_DEBUG_INC_COUNTER",
         "INCREMENT_TLS3001_COUNTER",
@@ -1464,23 +1529,30 @@ void testEverySourceMethodAndSubcallContract()
         "ISR_getUartFifoLength",
         "InHook",
         "IncrementFrameCounter",
+        "InflateCodes",
+        "InflateZlibRegion",
         "Init",
         "InitPowerPin",
         "InitSdFileList",
         "InitializeUart",
         "InputChannelId",
         "InputDataBufferSize",
+        "InputDataIsArriving",
         "InputIsPaused",
         "InputMgrTask",
+        "InputSize",
         "InputTypeIsAllowedOnChannel",
         "InstantiateNewInputChannel",
         "InstantiateNewOutputChannel",
         "IsAlexaCallbackValid",
         "IsBufferTailReserved",
+        "IsBusyForFileConversion",
         "IsCompressed",
         "IsConnected",
+        "IsCountedFailure",
         "IsData",
         "IsExpired",
+        "IsFtpSessionOpen",
         "IsIdle",
         "IsPaused",
         "IsPlayingFile",
@@ -1489,13 +1561,21 @@ void testEverySourceMethodAndSubcallContract()
         "IsUartTimerInUse",
         "IsWiFiConnected",
         "JsonWrite",
+        "KeepWatchdogFed",
+        "Literal",
         "LoadConfig",
         "LoadFlashFile",
         "LockSd",
+        "Match",
         "MinStepValue",
         "MoreDataToSend",
+        "NEED",
         "NetworkStateChanged",
         "NextEffect",
+        "NextLiteral",
+        "NoteCardRoomChanged",
+        "NoteFtpActivity",
+        "NoteInterruptedConversion",
         "OM_PortType_t",
         "ON",
         "OnConnect",
@@ -1506,17 +1586,22 @@ void testEverySourceMethodAndSubcallContract()
         "OutputValue",
         "PSTR",
         "ParseFseqFile",
+        "ParseRecordLine",
         "PauseOutput",
         "PauseOutputs",
         "PauseSdFile",
+        "Peek",
         "PlayEffect",
         "PlayFseq",
         "PlayNextFile",
+        "PlayingAfile",
         "PlayingFile",
         "PlayingRemoteFile",
         "Poll",
+        "PollFileConversion",
         "PollFlash",
         "PowerCycleSdCard",
+        "PrepareRecord",
         "PrettyPrint",
         "Process",
         "ProcessApScanResults",
@@ -1541,6 +1626,7 @@ void testEverySourceMethodAndSubcallContract()
         "ProcessSyncPacket",
         "ProcessXJRequest",
         "ProcessZipFile",
+        "Put",
         "READ_PERI_REG",
         "RF_PRE_INIT",
         "RMT_DEBUG_COUNTER",
@@ -1552,20 +1638,30 @@ void testEverySourceMethodAndSubcallContract()
         "ReadConfigFile",
         "ReadFile",
         "ReadFlashFile",
+        "ReadHufTree",
         "ReadInput",
+        "ReadOutput",
+        "ReadRecordLine",
         "ReadSdFile",
         "ReadZipFile",
+        "ReaderLoad",
         "RebootInProgress",
+        "RecordHasLines",
         "RecordType",
         "RegisterAlexaCallback",
         "RegisterFPPRemoteCallback",
         "RegisterSlotDevice",
         "RegisterUartIsrHandler",
         "RelayUpdate",
+        "Release",
         "ReleaseBufferTail",
+        "RemoveLeftover",
         "RemoveSlotDevice",
+        "RemoveWorkingFile",
         "RenameFlashFile",
         "RenameSdFile",
+        "ReplaceWithConverted",
+        "ReportFailure",
         "RequestFseqListRebuild",
         "RequestReadConfigFile",
         "RequestReboot",
@@ -1577,6 +1673,7 @@ void testEverySourceMethodAndSubcallContract()
         "RestoreSerialPortOperation",
         "ResumeOutputsAfterUpload",
         "RetryWithoutPinnedAp",
+        "RewriteRecord",
         "Run",
         "SD_SCK_MHZ",
         "SERIAL_DEBUG_COUNTER",
@@ -1620,6 +1717,7 @@ void testEverySourceMethodAndSubcallContract()
         "SetFrameDurration",
         "SetFramePrependInformation",
         "SetFsmState",
+        "SetFtpSessionOpen",
         "SetGpio",
         "SetHostname",
         "SetInputFPPRemotePlayFile",
@@ -1649,6 +1747,9 @@ void testEverySourceMethodAndSubcallContract()
         "SetUpRmtBitTimes",
         "SetWiFiEnable",
         "SetWiFiIsConnected",
+        "SetupLiterals",
+        "SetupTable",
+        "SinkFlush",
         "Start",
         "StartApScan",
         "StartBreak",
@@ -1662,6 +1763,7 @@ void testEverySourceMethodAndSubcallContract()
         "StartPlayingLocalFile",
         "StartPlayingRemoteFile",
         "StartSdCard",
+        "StartStream",
         "StartTimer",
         "StartUart",
         "Started",
@@ -1672,6 +1774,7 @@ void testEverySourceMethodAndSubcallContract()
         "String64",
         "Sync",
         "TIME",
+        "TableGet",
         "Take",
         "TempUnit_t",
         "TerminateSerialPortOperation",
@@ -1712,10 +1815,14 @@ void testEverySourceMethodAndSubcallContract()
         "WRITE_PERI_REG",
         "WS2805_PIXEL_UART_BAUDRATE",
         "WS2811_PIXEL_UART_BAUDRATE",
+        "WaitingFileSignature",
+        "WillTryAgain",
         "WriteChannelData",
+        "WriteOutput",
         "WriteSdFile",
         "WriteSdFileBuf",
         "WriteToBuffer",
+        "ZstdFrame",
         "_CloseZipFile",
         "_OpenZipFile",
         "_ReadZipFile",
@@ -1723,6 +1830,7 @@ void testEverySourceMethodAndSubcallContract()
         "__attribute__",
         "__builtin_mul_overflow",
         "__builtin_sub_overflow",
+        "__declspec",
         "__has_include",
         "_getCycleCount",
         "_logcon",
@@ -1732,18 +1840,21 @@ void testEverySourceMethodAndSubcallContract()
         "addDevice",
         "addHeader",
         "addService",
+        "afterward",
         "afterwards",
         "again",
         "alignas",
         "aligned",
         "alignment",
         "alignof",
+        "already",
         "analogWrite",
         "app_main",
         "assert",
         "atoi",
         "attach_ms",
         "available",
+        "back",
         "begin",
         "beginChunkedResponse",
         "beginTransaction",
@@ -1751,6 +1862,7 @@ void testEverySourceMethodAndSubcallContract()
         "buffer",
         "byte",
         "bytes",
+        "c_FseqConverter",
         "c_InputCommon",
         "c_InputEffectEngine",
         "c_InputFPPRemotePlayEffect",
@@ -1786,14 +1898,20 @@ void testEverySourceMethodAndSubcallContract()
         "closeCurrentFile",
         "closeZIP",
         "code",
+        "compressed",
         "config",
         "config_t",
         "connect",
         "connectToMqtt",
         "connectWifi",
+        "conversion",
+        "count",
         "createNestedObject",
+        "curPosition",
+        "damaged",
         "data",
         "dateTime",
+        "decoder",
         "defined",
         "delay",
         "delayMicroseconds",
@@ -1831,6 +1949,7 @@ void testEverySourceMethodAndSubcallContract()
         "esp_intr_alloc",
         "esp_intr_free",
         "esp_phy_erase_cal_data_in_nvs",
+        "esp_reset_reason",
         "esp_suspend",
         "esp_task_wdt_deinit",
         "esp_task_wdt_init",
@@ -1842,9 +1961,14 @@ void testEverySourceMethodAndSubcallContract()
         "ets_install_putc1",
         "exchange",
         "exists",
+        "exit",
         "exp",
         "fabs",
         "fatType",
+        "file",
+        "fileSize",
+        "first",
+        "firstSector",
         "flash",
         "flashes",
         "float",
@@ -1875,6 +1999,7 @@ void testEverySourceMethodAndSubcallContract()
         "getIpSubNetMask",
         "getMaxAllocHeap",
         "getMaxFreeBlockSize",
+        "getModifyDateTime",
         "getName",
         "getNextFileName",
         "getNumberOfDevices",
@@ -1882,6 +2007,7 @@ void testEverySourceMethodAndSubcallContract()
         "getR",
         "getRemoteIP",
         "getResetInfo",
+        "getResetInfoPtr",
         "getResetReason",
         "getState",
         "getTempC",
@@ -1891,6 +2017,7 @@ void testEverySourceMethodAndSubcallContract()
         "get_clockNS",
         "gettimeofday",
         "gmtime",
+        "go",
         "gotoFirstFile",
         "gotoNextFile",
         "gpio_num_t",
@@ -1908,9 +2035,11 @@ void testEverySourceMethodAndSubcallContract()
         "hsv2rgb",
         "htons",
         "indexOf",
+        "inflate",
         "init",
         "initArduino",
         "int",
+        "int16_t",
         "int32_t",
         "int64String",
         "int8_t",
@@ -1923,7 +2052,9 @@ void testEverySourceMethodAndSubcallContract()
         "isHidden",
         "isMulticast",
         "isNull",
+        "isOpen",
         "isPost",
+        "isReadOnly",
         "isShutDownRebootNeeded",
         "it",
         "lastIndexOf",
@@ -1937,11 +2068,13 @@ void testEverySourceMethodAndSubcallContract()
         "listenMulticast",
         "localIP",
         "logcon",
+        "longjmp",
         "loop",
         "macAddress",
         "makeTime",
         "malloc",
         "map",
+        "meantime",
         "memcmp",
         "memcpy",
         "memoryUsage",
@@ -1951,7 +2084,10 @@ void testEverySourceMethodAndSubcallContract()
         "millis",
         "mkdir",
         "mode",
+        "more",
+        "n",
         "name",
+        "names",
         "netif_set_down",
         "new",
         "noInterrupts",
@@ -1991,12 +2127,16 @@ void testEverySourceMethodAndSubcallContract()
         "pdMS_TO_TICKS",
         "pending",
         "persistent",
+        "pgm_read_byte",
+        "pgm_read_dword",
+        "pgm_read_word",
         "piece",
         "pinMatrixOutAttach",
         "pinMatrixOutDetach",
         "pinMode",
         "pixel",
         "portYIELD_FROM_ISR",
+        "pos",
         "position",
         "pow",
         "preAllocate",
@@ -2024,11 +2164,13 @@ void testEverySourceMethodAndSubcallContract()
         "readCSD",
         "readCurrentFile",
         "readString",
+        "readStringUntil",
         "reconnect",
         "registerCallback",
         "remoteIP",
         "remotePort",
         "remove",
+        "removed",
         "rename",
         "replace",
         "reserve",
@@ -2063,8 +2205,10 @@ void testEverySourceMethodAndSubcallContract()
         "scanComplete",
         "scanDelete",
         "scanNetworks",
+        "sector",
         "sectors",
         "seek",
+        "seekSet",
         "selectNext",
         "send",
         "sendPingPacket",
@@ -2109,10 +2253,13 @@ void testEverySourceMethodAndSubcallContract()
         "setSortMethod",
         "setSpeed",
         "setTime",
+        "setTimeout",
         "setTransferCallback",
         "setWill",
         "set_pin",
+        "setjmp",
         "setup",
+        "show",
         "shrink_to_fit",
         "signal",
         "sin",
@@ -2138,12 +2285,15 @@ void testEverySourceMethodAndSubcallContract()
         "status",
         "stop",
         "stopped",
+        "streams",
         "strlen",
         "strobe",
+        "strtol",
         "strtoul",
         "subnetMask",
         "subscribe",
         "substring",
+        "symbols",
         "sync",
         "sys_delay_ms",
         "system_phy_set_max_tpw",
@@ -2159,6 +2309,7 @@ void testEverySourceMethodAndSubcallContract()
         "timer1_enable",
         "timer1_write",
         "timer_intr_handler",
+        "timestamp",
         "tmYearToCalendar",
         "toInt",
         "toLowerCase",
@@ -2231,6 +2382,8 @@ void testEverySourceMethodAndSubcallContract()
             "src/EFUpdate.cpp",
             "src/FastTimer.cpp",
             "src/FileMgr.cpp",
+            "src/FseqConverter.cpp",
+            "src/FseqDecoder.cpp",
             "src/input/externalInput.cpp",
             "src/input/InputAlexa.cpp",
             "src/input/InputArtnet.cpp",
@@ -2329,6 +2482,8 @@ void testEverySourceMethodAndSubcallContract()
             "src/EFUpdate.cpp",
             "src/FastTimer.cpp",
             "src/FileMgr.cpp",
+            "src/FseqConverter.cpp",
+            "src/FseqDecoder.cpp",
             "src/input/externalInput.cpp",
             "src/input/InputAlexa.cpp",
             "src/input/InputArtnet.cpp",

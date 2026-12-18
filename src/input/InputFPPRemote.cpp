@@ -710,6 +710,17 @@ void c_InputFPPRemote::GetFppRemotePlayStatus (JsonObject& jsonStatus)
 } // GetFppRemotePlayStatus
 
 //-----------------------------------------------------------------------------
+bool c_InputFPPRemote::HasFileName ()
+{
+    bool Response = false;
+    if (pInputFPPRemotePlayItem)
+    {
+        Response = !pInputFPPRemotePlayItem->GetFileName ().isEmpty ();
+    }
+    return Response;
+} // HasFileName
+
+//-----------------------------------------------------------------------------
 bool c_InputFPPRemote::IsIdle ()
 {
     // DEBUG_START;

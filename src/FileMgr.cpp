@@ -26,6 +26,9 @@
 #include "output/OutputMgr.hpp"
 #include "input/InputMgr.hpp"
 #include "UnzipFiles.hpp"
+#include "FseqConverter.hpp"
+#include "service/FPPDiscovery.h"
+#include "WebMgr.hpp"
 
 SdFs sd;
 const int8_t DISABLE_CS_PIN = -1;
@@ -73,6 +76,11 @@ static const uint32_t UploadKeepPlayingMinHeap  = UPLOAD_KEEP_PLAYING_MIN_HEAP;
 FtpServer   ftpSrv;
 
 //-----------------------------------------------------------------------------
+static const uint32_t FileConvertQuietMs = 45000;      ///< how long nothing may be uploading or playing before the reboot that converts waiting files
+static const uint32_t FileConvertInputQuietMs = 5000;  ///< input data newer than this means a show is running
+static const uint32_t FileConvertFtpIdleMs = 600000;   ///< an FTP session without a sign of life for this long no longer holds the reboot off
+static const uint32_t FileConvertUpdateQuietMs = 60000; ///< a firmware update whose last piece is older than this is over, one way or the other
+static const uint32_t FileConvertRebootLoops = 10000;  ///< loop() passes between the reboot request and the reboot, so that a DelayReboot() of somebody else can still hold it off
 static const uint32_t FseqListRebuildDelayMs = 1000;   ///< how long Poll() waits after an FTP change before rebuilding the list
 
 void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalSpace)
@@ -82,6 +90,7 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
     {
         case FTP_CONNECT:
         {
+            FileMgr.SetFtpSessionOpen(true);
             InputMgr.SetOperationalState(false);
             LOG_PORT.println(F("FTP: Connected!"));
             break;
@@ -89,9 +98,16 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
 
         case FTP_DISCONNECT:
         {
+            // The library reports uploads and deletes, not renames: look at the card once more. Only after a real
+            // session: the library also reports a disconnect whenever the server is stopped.
+            if (FileMgr.IsFtpSessionOpen ())
+            {
+                FileMgr.RequestFseqListRebuild ();
+            }
             // A rebuild requested by this session runs now, while the inputs are still paused for the
             // session and the data connection is gone, rather than a second later with the show running.
             FileMgr.ServePendingFseqListRebuild (true);
+            FileMgr.SetFtpSessionOpen(false);
             InputMgr.SetOperationalState(true);
             LOG_PORT.println(F("FTP: Disconnected!"));
             break;
@@ -119,11 +135,16 @@ void ftp_callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalS
 void ftp_transferCallback(FtpTransferOperation ftpOperation, const char* name, uint32_t transferredSize)
 {
     FeedWDT();
+    FileMgr.NoteFtpActivity();
     switch (ftpOperation)
     {
         case FTP_UPLOAD_START:
         {
             LOG_PORT.println(String(F("FTP: Start Uploading '")) + name + "'");
+#ifdef SUPPORT_FSEQ_CONVERT
+            // a new file under this name: what the converter has on record about the old one is void
+            c_FseqConverter::ForgetFile(String(name));
+#endif // def SUPPORT_FSEQ_CONVERT
             // size_t free = heap_caps_get_largest_free_block(0x1800);
             // LOG_PORT.printf("heap: 0x%x\n", free);
             break;
@@ -310,6 +331,22 @@ void c_FileMgr::StartSdCard ()
     }
     #endif // def SUPPORT_UNZIP
 
+    #ifdef SUPPORT_FSEQ_CONVERT
+    // Sequences that arrived compressed are rewritten uncompressed once, here, while nothing else is running.
+    if (SdCardInstalled)
+    {
+        FeedWDT();
+        c_FseqConverter * Converter = new c_FseqConverter();
+        Converter->Run();
+        if (Converter->DidWork())
+        {
+            // the list was built before the conversion
+            BuildFseqList(false);
+        }
+        delete Converter;
+    }
+    #endif // def SUPPORT_FSEQ_CONVERT
+
     // DEBUG_END;
 } // StartSdCard
 
@@ -361,11 +398,105 @@ void c_FileMgr::Poll()
         FeedWDT();
         ftpSrv.handleFTP();
     }
+    else
+    {
+        // no server, no session
+        FtpSessionOpen = false;
+    }
 #endif // def SUPPORT_FTP
 
     ServePendingFseqListRebuild (false);
+    PollFileConversion ();
     // xDEBUG_END;
  } // Poll
+
+//-----------------------------------------------------------------------------
+/* True while something is going on that a reboot would cut off: an upload over HTTP or FTP, a list rebuild that is
+   due, a show (played from the card in any mode, streamed, or an effect), a configuration that waits to be saved,
+   or a firmware update.
+*/
+bool c_FileMgr::IsBusyForFileConversion ()
+{
+    // xDEBUG_START;
+
+    bool Response = (INVALID_FILE_HANDLE != fsUploadFileHandle) || (0 != FseqListRebuildRequestMs);
+
+    // a session that has shown no sign of life for a long time has lost its client
+    Response |= FtpSessionOpen && (((millis () | 1) - FtpSessionActivityMs) < FileConvertFtpIdleMs);
+    Response |= FPPDiscovery.PlayingAfile ();
+    Response |= InputMgr.InputDataIsArriving (FileConvertInputQuietMs);
+    Response |= ConfigSaveNeeded;
+    Response |= WebMgr.FirmwareUpdateIsArriving (FileConvertUpdateQuietMs);
+
+    // xDEBUG_END;
+    return Response;
+} // IsBusyForFileConversion
+
+//-----------------------------------------------------------------------------
+/* Compressed sequences and zip archives are processed when the card starts, so they need a reboot after they
+   arrive. Nobody should have to remember it: once files are waiting and nothing has been uploading or playing
+   for a while, take the reboot. A sequencer that sends one file after another keeps pushing the moment out.
+*/
+void c_FileMgr::PollFileConversion ()
+{
+    // xDEBUG_START;
+
+    do // once
+    {
+        if (ConvertRebootRequested)
+        {
+            // On its way. Nothing is held here: with a reboot pending the inputs and outputs stand still, so
+            // holding it would leave the device dark instead of letting something run.
+            break;
+        }
+
+        bool Waiting = (0 != NumFilesToConvert);
+#ifdef SUPPORT_UNZIP
+        Waiting |= FoundZipFile;
+#endif // def SUPPORT_UNZIP
+        if (!Waiting || !ConvertRebootArmed || RebootInProgress ())
+        {
+            ConvertQuietSinceMs = 0;
+            break;
+        }
+
+        uint32_t Now        = millis ();
+        // read once: on the ESP32 the web server's task may clear it meanwhile
+        uint32_t QuietSince = ConvertQuietSinceMs;
+        if (IsBusyForFileConversion () || (0 == QuietSince))
+        {
+            // busy, or the first look since the files arrived: the quiet time starts now
+            ConvertQuietSinceMs = Now | 1;
+            break;
+        }
+
+        // the stored time has its low bit set (0 means not counting), so the same goes for the time compared with it
+        if (((Now | 1) - QuietSince) < FileConvertQuietMs)
+        {
+            break;
+        }
+
+        ConvertRebootArmed     = false;
+        ConvertRebootRequested = true;
+        String Reason = F ("Restarting to");
+        if (0 != NumFilesToConvert)
+        {
+            Reason += String (F (" convert ")) + String (NumFilesToConvert) + F (" compressed sequence file(s)");
+        }
+#ifdef SUPPORT_UNZIP
+        if (FoundZipFile)
+        {
+            Reason += String ((0 != NumFilesToConvert) ? F (" and") : F ("")) + F (" unpack the uploaded archive");
+        }
+#endif // def SUPPORT_UNZIP
+        logcon (Reason);
+        // Not at once: a configuration upload that starts in this very pass holds the reboot off with its own
+        // DelayReboot(), and the configuration save at the end of loop() gets its turn.
+        RequestReboot (Reason, FileConvertRebootLoops);
+    } while (false);
+
+    // xDEBUG_END;
+} // PollFileConversion
 
 //-----------------------------------------------------------------------------
 void c_FileMgr::ServePendingFseqListRebuild (bool Now)
@@ -489,6 +620,35 @@ void c_FileMgr::GetStatus (JsonObject& json)
     json[F ("size")] = LittleFS.totalBytes ();
     json[F ("used")] = LittleFS.usedBytes ();
 #endif // def ARDUINO_ARCH_ESP32
+
+    bool Waiting = (0 != NumFilesToConvert);
+#ifdef SUPPORT_UNZIP
+    Waiting |= FoundZipFile;
+#endif // def SUPPORT_UNZIP
+    if (Waiting)
+    {
+        // Sequences that wait for the reboot that processes them, or with a count of 0 an archive, their size on
+        // the card, and the seconds until it is taken. -1: no reboot is planned, the files are processed at the next one. -2: one is planned
+        // and held off for as long as the device is busy, which on a device that always shows something is forever.
+        JsonObject jsonConvert = json[F ("fseqconvert")].to<JsonObject> ();
+        int32_t    Seconds     = ConvertRebootRequested ? 0 : -1;
+        uint32_t   QuietSince  = ConvertQuietSinceMs;
+        if (ConvertRebootArmed && !ConvertRebootRequested)
+        {
+            if (IsBusyForFileConversion ())
+            {
+                Seconds = -2;
+            }
+            else if (0 != QuietSince)
+            {
+                uint32_t Waited = (millis () | 1) - QuietSince;
+                Seconds = (Waited < FileConvertQuietMs) ? int32_t ((FileConvertQuietMs - Waited) / 1000) : 0;
+            }
+        }
+        JsonWrite (jsonConvert, F ("count"),   NumFilesToConvert);
+        JsonWrite (jsonConvert, F ("kb"),      FilesToConvertKB);
+        JsonWrite (jsonConvert, F ("seconds"), Seconds);
+    }
 
     // DEBUG_END;
 
@@ -1012,6 +1172,9 @@ bool c_FileMgr::SaveFlashFile(const String & FileName, uint32_t index, uint8_t *
     // DEBUG_START;
     bool Response = false;
 
+    // a configuration file is arriving in pieces: the quiet time before a reboot to convert files starts over
+    ConvertQuietSinceMs = 0;
+
     String CfgFileMessagePrefix = String(CN_Configuration_File_colon) + "'" + FileName + "' ";
     // DEBUG_V(String("CfgFileMessagePrefix: ") + CfgFileMessagePrefix);
     // DEBUG_V(String("            FileName: ") + FileName);
@@ -1287,7 +1450,15 @@ void c_FileMgr::DeleteSdFile (const String & FileName)
     // nothing deleted (the file was not there) means nothing to rebuild
     if (Removed)
     {
+#ifdef SUPPORT_FSEQ_CONVERT
+        c_FseqConverter::ForgetFile(FileName);
+#endif // def SUPPORT_FSEQ_CONVERT
         BuildFseqList(false);
+        // the leftover of an upload that failed made no room worth a reboot
+        if (!FileName.endsWith (UploadTempSuffix))
+        {
+            NoteCardRoomChanged();
+        }
     }
 #endif // def SIMULATE_SD
 
@@ -2074,10 +2245,50 @@ void c_FileMgr::RenameSdFile(const String & OldName, const String & NewName)
     {
         logcon(String(CN_stars) + F("Could not rename '") + OldName + F("' to '") + NewName + F("'") + CN_stars);
     }
+#ifdef SUPPORT_FSEQ_CONVERT
+    else
+    {
+        // a new file under this name (an upload that is complete)
+        c_FseqConverter::ForgetFile(NewName);
+    }
+#endif // def SUPPORT_FSEQ_CONVERT
     UnLockSd();
 #endif // ndef SIMULATE_SD
     // DEBUG_END;
 } // RenameSdFile
+
+//-----------------------------------------------------------------------------
+/* Room may have been made on the card. Sequences that had none are worth another try, although they are the set the
+   start left waiting: forget that set, so that this and every later list build arm the reboot.
+*/
+void c_FileMgr::NoteCardRoomChanged ()
+{
+    // DEBUG_START;
+
+    if (!IsBooting && (0 != NumFilesWithoutRoom))
+    {
+        BootConvertSignature = ~ConvertSignature;
+        ConvertRebootArmed   = true;
+    }
+
+    // DEBUG_END;
+} // NoteCardRoomChanged
+
+// true only while the list is built at the end of an upload that arrived complete
+static bool ListBuildCompletesUpload = false;
+
+//-----------------------------------------------------------------------------
+// One file of the set that waits for a reboot. The sum over the set stands for the set, in any order.
+static uint32_t WaitingFileSignature (const String & FileName, uint64_t FileSize)
+{
+    // FNV-1a
+    uint32_t Response = 2166136261u;
+    for (uint32_t index = 0; index < FileName.length (); index++)
+    {
+        Response = (Response ^ uint8_t (FileName[index])) * 16777619u;
+    }
+    return (Response ^ uint32_t (FileSize)) | 1;
+} // WaitingFileSignature
 
 //-----------------------------------------------------------------------------
 void c_FileMgr::BuildFseqList(bool DisplayFileNames)
@@ -2089,6 +2300,12 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
     {
         if(!SdCardIsInstalled())
         {
+            // no card, nothing waits
+            NumFilesToConvert   = 0;
+            FilesToConvertKB    = 0;
+            NumFilesWithoutRoom = 0;
+            ConvertSignature    = 0;
+            FoundZipFile        = false;
             // DEBUG_V("No SD card installed.");
             BuildDefaultFseqList();
             break;
@@ -2117,6 +2334,13 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
         uint32_t numFiles = 0;
 
         LockSd();
+        // What waits for a conversion is counted anew by every list build. Under the lock: on the ESP32 two
+        // builds can be asked for at the same time, and their counts must not mix.
+        NumFilesToConvert   = 0;
+        FilesToConvertKB    = 0;
+        NumFilesWithoutRoom = 0;
+        ConvertSignature    = 0;
+        FoundZipFile        = false;
     #ifdef SIMULATE_SD
         File InputDir = ESP_SD.open (CN_slashsd, CN_r);
     #else
@@ -2193,6 +2417,8 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
     #endif // ndef SIMULATE_SD
 
         InputDir.close();
+        // taken under the lock: another list build may start over on the shared counters once it is released
+        uint32_t BuiltSignature = ConvertSignature;
         UnLockSd();
 
         // close the array and add the descriptive data
@@ -2207,6 +2433,24 @@ void c_FileMgr::BuildFseqList(bool DisplayFileNames)
         LittleFS.rename(TempFileName.c_str(), FinalFileName.c_str());
 
         logcon (String(F("FSEQ file list: ")) + String(numFiles) + F(" files in ") + String(millis() - StartTime) + F(" ms"));
+        // What the start itself left waiting would only fail again, so a reboot is worth taking only for a set
+        // of waiting files that differs from that one.
+        if (IsBooting)
+        {
+            BootConvertSignature = BuiltSignature;
+            ConvertRebootArmed   = false;
+        }
+        else if (BuiltSignature != BootConvertSignature)
+        {
+            // The set changed. It may change back (the waiting file deleted and uploaded again), which is a
+            // change all the same: from here on, no set is the one the start left.
+            BootConvertSignature = ~BuiltSignature;
+            ConvertRebootArmed   = true;
+        }
+        else
+        {
+            ConvertRebootArmed = false;
+        }
     } while(false);
 
     // String Temp;
@@ -2240,6 +2484,38 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
 	    }
 
 	    FoundZipFile |= IsCompressed(EntryName);
+        const char * FileStatus = nullptr;
+#ifdef SUPPORT_UNZIP
+        if (IsCompressed(EntryName))
+        {
+            ConvertSignature += WaitingFileSignature (EntryName, CurrentEntry.size ());
+        }
+#endif // def SUPPORT_UNZIP
+#ifdef SUPPORT_FSEQ_CONVERT
+        // what the file is to the player: the page marks the ones that are not ready
+        int      FailureCode = FSEQ_DECODER_OK;
+        bool     WillRetry   = false;
+        c_FseqConverter::FileState_t FileState = c_FseqConverter::GetFileState (EntryName, CurrentEntry, nullptr, &FailureCode, &WillRetry);
+        if ((c_FseqConverter::FileState_t::WaitsForConversion == FileState) || WillRetry)
+        {
+            // what the next start will work on
+            ++NumFilesToConvert;
+            FilesToConvertKB += uint32_t (CurrentEntry.size () / 1024);
+            ConvertSignature += WaitingFileSignature (EntryName, CurrentEntry.size ());
+            if (ListBuildCompletesUpload && EntryName.equals (fsUploadFileName))
+            {
+                // This list is built at the end of a complete upload of this very file. Under the name and size of
+                // a file the start left waiting it would look like that file, which it is not: it is a change of
+                // the set. An upload that failed changed nothing.
+                ConvertSignature += 0x9E3779B9;
+            }
+            if (FSEQ_DECODER_NO_ROOM == FailureCode)
+            {
+                ++NumFilesWithoutRoom;
+            }
+        }
+        FileStatus = c_FseqConverter::GetFileStateName (FileState, FailureCode);
+#endif // def SUPPORT_FSEQ_CONVERT
         usedBytes += CurrentEntry.size ();
 
 	    if(DisplayFileNames)
@@ -2264,6 +2540,10 @@ void c_FileMgr::AddFseqListEntry(fs::File & ListFile, FsFile & CurrentEntry, uin
 	    Entry["name"]   = EntryName;
 	    Entry["date"]   = makeTime(tm);
 	    Entry["length"] = CurrentEntry.size ();
+        if (nullptr != FileStatus)
+        {
+            Entry["status"] = FileStatus;
+        }
 	
 	    if (numFiles)
 	    {
@@ -2496,7 +2776,9 @@ bool c_FileMgr::handleFileUpload (
                     F(" Bytes out of ") + String(totalLen) +
                     F(" bytes. FileLen: ") + GetSdFileSize(fsUploadFileName));
             FeedWDT();
+            ListBuildCompletesUpload = true;
             BuildFseqList(false);
+            ListBuildCompletesUpload = false;
         }
         else
         {
