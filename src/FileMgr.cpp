@@ -77,9 +77,7 @@ FtpServer   ftpSrv;
 
 //-----------------------------------------------------------------------------
 static const uint32_t FileConvertQuietMs = 45000;      ///< how long nothing may be uploading or playing before the reboot that converts waiting files
-static const uint32_t FileConvertInputQuietMs = 5000;  ///< input data newer than this means a show is running
 static const uint32_t FileConvertFtpIdleMs = 600000;   ///< an FTP session without a sign of life for this long no longer holds the reboot off
-static const uint32_t FileConvertUpdateQuietMs = 60000; ///< a firmware update whose last piece is older than this is over, one way or the other
 static const uint32_t FileConvertRebootLoops = 10000;  ///< loop() passes between the reboot request and the reboot, so that a DelayReboot() of somebody else can still hold it off
 static const uint32_t FseqListRebuildDelayMs = 1000;   ///< how long Poll() waits after an FTP change before rebuilding the list
 
@@ -419,14 +417,14 @@ bool c_FileMgr::IsBusyForFileConversion ()
 {
     // xDEBUG_START;
 
-    bool Response = (INVALID_FILE_HANDLE != fsUploadFileHandle) || (0 != FseqListRebuildRequestMs);
+    bool Response = (INVALID_FILE_HANDLE != fsUploadFileHandle) || FseqListRebuildRequested;
 
     // a session that has shown no sign of life for a long time has lost its client
-    Response |= FtpSessionOpen && (((millis () | 1) - FtpSessionActivityMs) < FileConvertFtpIdleMs);
+    Response |= FtpSessionOpen && !FtpSessionIdleTimer.IsExpired ();
     Response |= FPPDiscovery.PlayingAfile ();
-    Response |= InputMgr.InputDataIsArriving (FileConvertInputQuietMs);
+    Response |= InputMgr.InputDataIsArriving ();
     Response |= ConfigSaveNeeded;
-    Response |= WebMgr.FirmwareUpdateIsArriving (FileConvertUpdateQuietMs);
+    Response |= WebMgr.FirmwareUpdateIsArriving ();
 
     // xDEBUG_END;
     return Response;
@@ -456,22 +454,19 @@ void c_FileMgr::PollFileConversion ()
 #endif // def SUPPORT_UNZIP
         if (!Waiting || !ConvertRebootArmed || RebootInProgress ())
         {
-            ConvertQuietSinceMs = 0;
+            ConvertQuietCounting = false;
             break;
         }
 
-        uint32_t Now        = millis ();
-        // read once: on the ESP32 the web server's task may clear it meanwhile
-        uint32_t QuietSince = ConvertQuietSinceMs;
-        if (IsBusyForFileConversion () || (0 == QuietSince))
+        if (IsBusyForFileConversion () || !ConvertQuietCounting)
         {
             // busy, or the first look since the files arrived: the quiet time starts now
-            ConvertQuietSinceMs = Now | 1;
+            ConvertQuietTimer.StartTimer (FileConvertQuietMs, false);
+            ConvertQuietCounting = true;
             break;
         }
 
-        // the stored time has its low bit set (0 means not counting), so the same goes for the time compared with it
-        if (((Now | 1) - QuietSince) < FileConvertQuietMs)
+        if (!ConvertQuietTimer.IsExpired ())
         {
             break;
         }
@@ -502,15 +497,26 @@ void c_FileMgr::PollFileConversion ()
 void c_FileMgr::ServePendingFseqListRebuild (bool Now)
 {
     // not while an HTTP upload is in flight: that path rebuilds the list itself when it is done
-    if ((0 != FseqListRebuildRequestMs) && (INVALID_FILE_HANDLE == fsUploadFileHandle) &&
-        // the stored time has its low bit set (0 means no request), so the time compared with it gets the same:
-        // without that, a look in the millisecond of the request sees a huge elapsed time and rebuilds at once
-        (Now || (((millis () | 1) - FseqListRebuildRequestMs) >= FseqListRebuildDelayMs)))
+    if (FseqListRebuildRequested && (INVALID_FILE_HANDLE == fsUploadFileHandle) &&
+        (Now || FseqListRebuildTimer.IsExpired ()))
     {
-        FseqListRebuildRequestMs = 0;
+        FseqListRebuildRequested = false;
         BuildFseqList(false);
     }
 } // ServePendingFseqListRebuild
+
+//-----------------------------------------------------------------------------
+void c_FileMgr::RequestFseqListRebuild ()
+{
+    FseqListRebuildTimer.StartTimer (FseqListRebuildDelayMs, false);
+    FseqListRebuildRequested = true;
+} // RequestFseqListRebuild
+
+//-----------------------------------------------------------------------------
+void c_FileMgr::NoteFtpActivity ()
+{
+    FtpSessionIdleTimer.StartTimer (FileConvertFtpIdleMs, false);
+} // NoteFtpActivity
 
 //-----------------------------------------------------------------------------
 bool c_FileMgr::SetConfig (JsonObject & json)
@@ -632,17 +638,15 @@ void c_FileMgr::GetStatus (JsonObject& json)
         // and held off for as long as the device is busy, which on a device that always shows something is forever.
         JsonObject jsonConvert = json[F ("fseqconvert")].to<JsonObject> ();
         int32_t    Seconds     = ConvertRebootRequested ? 0 : -1;
-        uint32_t   QuietSince  = ConvertQuietSinceMs;
         if (ConvertRebootArmed && !ConvertRebootRequested)
         {
             if (IsBusyForFileConversion ())
             {
                 Seconds = -2;
             }
-            else if (0 != QuietSince)
+            else if (ConvertQuietCounting)
             {
-                uint32_t Waited = (millis () | 1) - QuietSince;
-                Seconds = (Waited < FileConvertQuietMs) ? int32_t ((FileConvertQuietMs - Waited) / 1000) : 0;
+                Seconds = int32_t (ConvertQuietTimer.GetTimeRemaining () / 1000);
             }
         }
         JsonWrite (jsonConvert, F ("count"),   NumFilesToConvert);
@@ -1173,7 +1177,7 @@ bool c_FileMgr::SaveFlashFile(const String & FileName, uint32_t index, uint8_t *
     bool Response = false;
 
     // a configuration file is arriving in pieces: the quiet time before a reboot to convert files starts over
-    ConvertQuietSinceMs = 0;
+    ConvertQuietCounting = false;
 
     String CfgFileMessagePrefix = String(CN_Configuration_File_colon) + "'" + FileName + "' ";
     // DEBUG_V(String("CfgFileMessagePrefix: ") + CfgFileMessagePrefix);

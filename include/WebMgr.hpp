@@ -41,14 +41,14 @@ public:
     void FirmwareUpload        (AsyncWebServerRequest* request, String filename, uint32_t index, uint8_t* data, uint32_t len, bool final);
     void NetworkStateChanged   (bool NewNetworkState);
     void GetDriverName         (String & Name) { Name = "WebMgr"; }
-    /// True when a piece of a firmware update arrived within the last WithinMs
-    bool FirmwareUpdateIsArriving (uint32_t WithinMs) { uint32_t Last = FirmwareUploadActivityMs; return (0 != Last) && (((millis () | 1) - Last) < WithinMs); }
+    /// True when a piece of a firmware update arrived within the last minute
+    bool FirmwareUpdateIsArriving () { return !FirmwareUploadTimer.IsExpired (); }
     void CreateAdminInfoFile   ();
 
 private:
 
     EFUpdate               efupdate;
-    uint32_t               FirmwareUploadActivityMs = 0; ///< millis() | 1 of the last piece of a firmware update, 0 when there was none
+    FastTimer              FirmwareUploadTimer;          ///< runs for a minute after each piece of a firmware update
     DeviceCallbackFunction pAlexaCallback = nullptr;
     EspalexaDevice *       pAlexaDevice   = nullptr;
     bool                   HasBeenInitialized = false;
