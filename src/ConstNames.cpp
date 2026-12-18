@@ -2,7 +2,7 @@
 * ConstNames.hpp - List of strings that can be reused
 *
 * Project: ESPixelStick - An ESP8266 / ESP32 and E1.31 based pixel driver
-* Copyright (c) 2021, 2022 Shelby Merrick
+* Copyright (c) 2021, 2027 Shelby Merrick
 * http://www.forkineye.com
 *
 *  This program is provided free for you to use in any way that you wish,
@@ -44,7 +44,9 @@ const CN_PROGMEM char CN_blanktime                [] = "blanktime";
 const CN_PROGMEM char CN_bridge                   [] = "bridge";
 const CN_PROGMEM char CN_brightness               [] = "brightness";
 const CN_PROGMEM char CN_brightnessEnd            [] = "brightnessEnd";
+const CN_PROGMEM char CN_bssid                    [] = "bssid";
 const CN_PROGMEM char CN_cfgver                   [] = "cfgver";
+const CN_PROGMEM char CN_channel                  [] = "channel";
 const CN_PROGMEM char CN_channels                 [] = "channels";
 const CN_PROGMEM char CN_clean                    [] = "clean";
 const CN_PROGMEM char CN_clock_pin                [] = "clock_pin";
@@ -64,6 +66,7 @@ const CN_PROGMEM char CN_Default                  [] = "Default";
 const CN_PROGMEM char CN_device                   [] = "device";
 const CN_PROGMEM char CN_dhcp                     [] = "dhcp";
 const CN_PROGMEM char CN_Disabled                 [] = "Disabled";
+const CN_PROGMEM char CN_dns                      [] = "dns";
 const CN_PROGMEM char CN_dnsp                     [] = "dnsp";
 const CN_PROGMEM char CN_dnss                     [] = "dnss";
 const CN_PROGMEM char CN_DMX                      [] = "DMX";
@@ -191,6 +194,10 @@ const CN_PROGMEM char CN_Renard                   [] = "Renard";
 const CN_PROGMEM char CN_rev                      [] = "rev";
 const CN_PROGMEM char CN_reverse                  [] = "reverse";
 const CN_PROGMEM char CN_RMT                      [] = "RMT";
+const CN_PROGMEM char CN_roam                     [] = "roam";
+const CN_PROGMEM char CN_roam_delta               [] = "roam_delta";
+const CN_PROGMEM char CN_roam_rssi                [] = "roam_rssi";
+const CN_PROGMEM char CN_roam_time                [] = "roam_time";
 const CN_PROGMEM char CN_rssi                     [] = "rssi";
 const CN_PROGMEM char CN_sca                      [] = "sca";
 const CN_PROGMEM char CN_sdspeed                  [] = "sdspeed";
@@ -255,6 +262,7 @@ const CN_PROGMEM char CN_weus                     [] = "weus";
 const CN_PROGMEM char CN_wifi                     [] = "wifi";
 const CN_PROGMEM char CN_WiFiDrv                  [] = "WiFiDrv";
 const CN_PROGMEM char CN_WS2801                   [] = "WS2801";
+const CN_PROGMEM char CN_WS2805                   [] = "WS2805";
 const CN_PROGMEM char CN_WS2811                   [] = "WS2811";
 const CN_PROGMEM char CN_XP                       [] = "XP";
 const CN_PROGMEM char CN_zig_size                 [] = "zig_size";

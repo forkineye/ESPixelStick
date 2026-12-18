@@ -18,6 +18,8 @@
 *
 */
 
+#define FPP_VARIANT_NAME "seed_XIAO"
+
 // Output Manager
 // MAX 4 Serial port on ESP32S3
 const OM_OutputPortDefinition_t OM_OutputPortDefinitions[] =
@@ -41,6 +43,10 @@ const OM_OutputPortDefinition_t OM_OutputPortDefinitions[] =
 #define SD_CARD_CLK_PIN         gpio_num_t::GPIO_NUM_7
 #define SD_CARD_CS_PIN          gpio_num_t::GPIO_NUM_43
 
+// Special settings for the ESP32S3 Processors
+#define DEFAULT_CONSOLE_TX_GPIO gpio_num_t::GPIO_NUM_43
+#define DEFAULT_CONSOLE_RX_GPIO gpio_num_t::GPIO_NUM_44
+
 // Output Types
 #define SUPPORT_OutputProtocol_TLS3001          // OM_SERIAL
 // #define SUPPORT_OutputProtocol_APA102           // OM_SPI
@@ -53,6 +59,7 @@ const OM_OutputPortDefinition_t OM_OutputPortDefinitions[] =
 #define SUPPORT_OutputProtocol_UCS1903          // OM_SERIAL
 #define SUPPORT_OutputProtocol_UCS8903          // OM_SERIAL
 // #define SUPPORT_OutputProtocol_WS2801           // OM_SPI
+#define SUPPORT_OutputProtocol_WS2805           // OM_SERIAL
 #define SUPPORT_OutputProtocol_WS2811           // OM_SERIAL
 #define SUPPORT_OutputProtocol_Relay            // OM_RELAY
 #define SUPPORT_OutputProtocol_Servo_PCA9685    // OM_I2C

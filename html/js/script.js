@@ -11,6 +11,10 @@ var System_Config = null;
 var Fseq_File_List = [];
 var selector = [];
 var ajaxQueue = $({}); // Create an empty jQuery object to act as a queue
+/**
+ * @type {string[]}
+ */
+var ListOfLoadedOutputElements = [];
 
 var SdCardIsInstalled = false;
 var FseqFileTransferStartTime = new Date();
@@ -621,14 +625,38 @@ function UpdateAdvancedOptionsMode(){
     let am = $('#AdvancedOptions');
     let AdvancedModeState = am.prop("checked");
 
-    $(".AdvancedMode").each(function () {
-        if (true === AdvancedModeState) {
-            $(this).removeClass("hidden");
+    const collection = document.getElementsByClassName('AdvancedMode');
+    $(collection).each(function (p, element)
+    {
+        // console.debug("Processing element: ", element);
+        if (true === AdvancedModeState)
+        {
+            $(element).removeClass("hidden");
         }
-        else {
-            $(this).addClass("hidden");
+        else
+        {
+            $(element).addClass("hidden");
         }
     });
+
+    $(ListOfLoadedOutputElements).each(function (p, element)
+    {
+        // console.debug("Processing loaded output element: ", element);
+        const subElements = $(element).find('.AdvancedMode');
+        $(subElements).each(function (p, element)
+        {
+            // console.debug("Processing loaded output element: ", element);
+            if (true === AdvancedModeState)
+            {
+                $(element).removeClass("hidden");
+            }
+            else
+            {
+                $(element).addClass("hidden");
+            }
+        });
+    });
+
 } // UpdateAdvancedOptionsMode
 
 function UpdateChannelCounts() {
@@ -648,10 +676,20 @@ function SendAllConfigFilesToServer()
 {
     // console.debug("SendAllConfigFilesToServer");
 
-    ConfigWaitMessageStart(3);
+    // Output_Config / Input_Config stay null until the page has received them (for example when the
+    // network settings are saved right after connecting to the AP). Sending them then would replace the
+    // files on the device with {"output_config":null} / {"input_config":null}: only send what was loaded.
+    let FileCount = 1 + ((null !== Output_Config) ? 1 : 0) + ((null !== Input_Config) ? 1 : 0);
+    ConfigWaitMessageStart(FileCount);
     SendConfigFileToServer("config", JSON.stringify({'system': System_Config}));
-    SendConfigFileToServer("output_config", JSON.stringify({'output_config': Output_Config}));
-    SendConfigFileToServer("input_config", JSON.stringify({'input_config': Input_Config}));
+    if (null !== Output_Config)
+    {
+        SendConfigFileToServer("output_config", JSON.stringify({'output_config': Output_Config}));
+    }
+    if (null !== Input_Config)
+    {
+        SendConfigFileToServer("input_config", JSON.stringify({'input_config': Input_Config}));
+    }
 
 } // SendAllConfigFilesToServer
 
@@ -959,14 +997,16 @@ async function ProcessGetFileListResponse(JsonData) {
         let NamePattern = '<td><output type="text" id="FileName_' + (CurrentRowId) + '"></td>';
         let DatePattern = '<td><output type="text" id="FileDate_' + (CurrentRowId) + '"></td>';
         let SizePattern = '<td><output type="text" id="FileSize_' + (CurrentRowId) + '"></td>';
+        let StatusPattern = '<td><output type="text" id="FileStatus_' + (CurrentRowId) + '"></td>';
 
-        let rowPattern = '<tr>' + SelectedPattern + NamePattern + DatePattern + SizePattern + '</tr>';
+        let rowPattern = '<tr>' + SelectedPattern + NamePattern + DatePattern + SizePattern + StatusPattern + '</tr>';
         $('#FileManagementTable').append(rowPattern);
 
         try {
             $('#FileName_' + (CurrentRowId)).val(file.name);
             $('#FileDate_' + (CurrentRowId)).val(new Date(file.date * 1000).toLocaleString());
             $('#FileSize_' + (CurrentRowId)).val(file.length.toLocaleString());
+            ShowFileStatus('#FileStatus_' + (CurrentRowId), file.status);
             Fseq_File_List.push(file);
         }
         catch
@@ -980,6 +1020,33 @@ async function ProcessGetFileListResponse(JsonData) {
     SetServerTime();
 
 } // ProcessGetFileListResponse
+
+// What the controller says about a file the player cannot use as it is. Files without a status are ready.
+function ShowFileStatus(jqSelector, status) {
+    const StatusText = {
+        "convert":     "Compressed: converted at the next restart",
+        "noroom":      "Compressed: no room on the SD card to convert it",
+        "damaged":     "Compressed: damaged, could not be converted",
+        "memory":      "Compressed: not enough memory to convert it",
+        "carderror":   "Compressed: SD card error during the conversion",
+        "unsupported": "Compressed in a way this controller cannot convert",
+        "toolarge":    "Compressed: larger than 4 GB once converted",
+        "readonly":    "Compressed: read only, so it cannot be replaced",
+        "name":        "Compressed: the name is too long or cannot be opened",
+        "interrupted": "Compressed: the controller was reset while converting it",
+        "short":       "Incomplete: shorter than its header says"
+    };
+
+    if (({}.hasOwnProperty.call(StatusText, status))) {
+        $(jqSelector).val(StatusText[status]);
+        // waiting is normal, the rest needs somebody to act
+        $(jqSelector).css("color", ("convert" === status) ? "darkorange" : "red");
+        $(jqSelector).css("font-weight", "bold");
+    }
+    else {
+        $(jqSelector).val("");
+    }
+} // ShowFileStatus
 
 async function RequestFileDeletion() {
 
@@ -1448,7 +1515,9 @@ function ProcessConfigElements(StartingElementId, channelConfig)
         // console.debug("LoadLocation: " + LoadLocation);
         $(LoadLocation).load(LoadName, function()
         {
+            ListOfLoadedOutputElements.push(LoadLocation);
             ProcessConfigElements(LoadLocation, channelConfig);
+            UpdateAdvancedOptionsMode();
         });
         return $(this).attr('id');
     }).get();
@@ -1513,7 +1582,10 @@ function ProcessModeConfigurationData(channelId, ChannelType, JsonConfig) {
         // console.debug("ModeDisplayName: " + ModeDisplayName);
         $(modeControlName + ' #Title')[0].innerHTML = ModeDisplayName;
     }
-
+    if("output" === ChannelType)
+    {
+        ListOfLoadedOutputElements = [];
+    }
     ProcessConfigElements(modeControlName, channelConfig);
 
     // by default, do not show the ECB config data
@@ -1821,6 +1893,10 @@ function ExtractNetworkWiFiConfigFromHtmlPage() {
     wifi.ap_reboot = $('#network #wifi #ap_reboot').prop('checked');
     wifi.ap_timeout = parseInt($('#network #wifi #ap_timeout').val(), 10);
     wifi.StayInApMode = $('#network #wifi #StayInApMode').prop('checked');
+    wifi.roam = $('#network #wifi #roam').prop('checked');
+    wifi.roam_rssi = parseInt($('#network #wifi #roam_rssi').val(), 10);
+    wifi.roam_time = parseInt($('#network #wifi #roam_time').val(), 10);
+    wifi.roam_delta = parseInt($('#network #wifi #roam_delta').val(), 10);
 
     let CurrentRowId = 0;
     wifi.ApCredentials.forEach(ApCredential =>
@@ -2222,6 +2298,16 @@ function drawStream(streamData) {
             ctx.fillRect(10 + (col * size), 10 + (row * size), size - 1, size - 1);
         }
     }
+    else if ($("#diag #viewStyle option:selected").val() === "rgbcc") {
+        maxDisplay = Math.min(streamData.length, (cols * Math.floor((canvas.height - 30) / size)) * 4);
+        for (let i = 0; i < maxDisplay; i += 5) {
+            let WhiteLevel = streamData[i + 3];
+            ctx.fillStyle = 'rgb(' + Math.max(streamData[i + 0], WhiteLevel) + ',' + Math.max(streamData[i + 1], WhiteLevel) + ',' + Math.max(streamData[i + 2], WhiteLevel) + ')';
+            let col = (i / 5) % cols;
+            let row = Math.floor((i / 5) / cols);
+            ctx.fillRect(10 + (col * size), 10 + (row * size), size - 1, size - 1);
+        }
+    }
     else {
         maxDisplay = Math.min(streamData.length, (cols * Math.floor((canvas.height - 30) / size)));
         for (let i = 0; i < maxDisplay; i++) {
@@ -2253,6 +2339,7 @@ function ProcessReceivedJsonAdminMessage(data)
 
     $('#version').text(AdminInfo.version);
     $('#built').text(AdminInfo.built);
+    $('#commit').text(AdminInfo.commit ? AdminInfo.commit : "not recorded in this build");
     $('#arch').text(AdminInfo.arch);
     $('#usedflashsize').text(AdminInfo.usedflashsize);
     $('#realflashsize').text(AdminInfo.realflashsize);
@@ -2286,13 +2373,17 @@ function ProcessReceivedJsonStatusMessage(JsonStat) {
         quality = 100;
     }
 
-    $('#w_connected').text((true === Wifi.connected) ? "Yes" : "No");
+    $('#w_state').text(Wifi.state);
     $('#w_hostname').text(Wifi.hostname);
     $('#w_rssi').text(rssi);
     $('#w_quality').text(rssiToPercent[quality]);
     $('#w_ssid').text(Wifi.ssid);
+    $('#w_bssid').text(Wifi.bssid);
+    $('#w_channel').text(Wifi.channel);
     $('#w_ip').text(Wifi.ip);
     $('#w_subnet').text(Wifi.subnet);
+    $('#w_gateway').text(Wifi.gateway);
+    $('#w_dns').text(Wifi.dns);
     $('#w_mac').text(Wifi.mac);
 
     if ({}.hasOwnProperty.call(Network, 'eth')) {
@@ -2374,6 +2465,28 @@ function ProcessReceivedJsonStatusMessage(JsonStat) {
     else {
         $('#i_temperature').addClass("hidden");
         $('#x_temperature').addClass("hidden");
+    }
+
+    if ({}.hasOwnProperty.call(System, 'fseqconvert')) {
+        let Convert = System.fseqconvert;
+        // a count of 0 is an archive that waits to be unpacked
+        let Text = (0 === Convert.count) ? "An uploaded archive. " :
+            Convert.count + ((1 === Convert.count) ? " file, " : " files, ") + BytesToMB(Convert.kb * 1024) + " MB. ";
+        if (Convert.seconds >= 0) {
+            Text += "Restarting in " + Convert.seconds + " s to process; offline until that is done.";
+        }
+        else if (-2 === Convert.seconds) {
+            // a restart is planned and held off: the controller is playing, receiving data or being uploaded to
+            Text += "Restart waiting for idle controller or next restart.";
+        }
+        else {
+            Text += "Processed at the next restart.";
+        }
+        $('#x_fseqconvert').text(Text);
+        $('#r_fseqconvert').removeClass("hidden");
+    }
+    else {
+        $('#r_fseqconvert').addClass("hidden");
     }
 
     if (true === System.SDinstalled) {

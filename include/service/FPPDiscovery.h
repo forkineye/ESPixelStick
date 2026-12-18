@@ -33,6 +33,12 @@
 #	error Platform not supported
 #endif
 
+#ifdef ARDUINO_ARCH_ESP32
+#   define  FPP_TYPE_ID          0xC3
+#else
+#   define  FPP_TYPE_ID          0xC2
+#endif
+
 #include <ESPAsyncWebServer.h>
 
 class c_FPPSemaphore
@@ -58,6 +64,7 @@ private:
     void ProcessBlankPacket ();
     bool PlayingFile ();
 
+    AsyncWebServerRequest * pUploadRequest = nullptr; ///< the request of the upload in progress, to tell its disconnect from another one
     bool inFileUpload = false;
     bool writeFailed = false;
     bool hasBeenInitialized = false;
@@ -75,6 +82,8 @@ private:
     void BuildFseqResponse       (String fname, c_FileMgr::FileId fseq, String & resp);
     void StopPlaying             ();
     void StartPlaying            (String & FileName, float SecondsElapsed);
+    void UploadConnectionClosed  (AsyncWebServerRequest * request);
+    void UploadEnded             ();
     bool AllowedToPlayRemoteFile ();
     void GetDriverName           (String & Name) { Name = "FPPD"; }
 

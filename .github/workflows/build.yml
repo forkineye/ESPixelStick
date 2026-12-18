@@ -3,8 +3,25 @@ on: [push, pull_request, workflow_dispatch]
 env:
   VERSION_BASE: "4.0"
 jobs:
+  test:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install PlatformIO
+        run: python -m pip install --upgrade platformio
+      - name: Run automated tests
+        run: python -m unittest discover -s tests -v
+      - name: Run native firmware unit tests
+        run: pio test -e native
+
   firmware:
     strategy:
+      # one target that fails (a throttled library clone, for example) must not cancel the others
+      fail-fast: false
       matrix:
         include:
           # ESPixelStick V3
@@ -45,6 +62,9 @@ jobs:
             chip: "esp32"
           # QuinLed QUAD Dig OCTA
           - target: "esp32_quinled_dig_octa"
+            chip: "esp32"
+          # QuinLed Dig OCTA Brainboard v4
+          - target: "esp32_quinled_dig_octa_v4"
             chip: "esp32"
           # QuinLed QUAD
           - target: "esp32_quinled_quad"
@@ -107,10 +127,19 @@ jobs:
           - target: "esp32_tetra2go"
             chip: "esp32"
           #
+          - target: "esp32_tetra2go_eth"
+            chip: "esp32"
+          #
           - target: "esp32_octa2go"
             chip: "esp32"
           #
+          - target: "esp32_octa2go_eth"
+            chip: "esp32"
+          #
           - target: "esp32_solo2go"
+            chip: "esp32"
+          #
+          - target: "esp32_solo2go_eth"
             chip: "esp32"
           # KR Lights
           - target: "esp32_kr_lights_msm"
@@ -146,10 +175,10 @@ jobs:
           - target: "esp32_devkitv_eth"
             chip: "esp32"
 
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       # Checkout ESPixelStick
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Create version file
         run: |
@@ -162,7 +191,7 @@ jobs:
           echo "${GITHUB_REF#refs/*/v}" > firmware/VERSION
 
       - name: Cache pip
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
@@ -170,20 +199,31 @@ jobs:
             ${{ runner.os }}-pip-
 
       - name: Cache PlatformIO
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.platformio
           key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.10"
+          python-version: "3.14"
 
       - name: Install PlatformIO
         run: |
           python -m pip install --upgrade pip
           pip install --upgrade platformio
+
+      # The libraries are cloned from GitHub by every job, and GitHub throttles anonymous clones when
+      # the whole matrix starts at once: fetch them ahead of the build and try again on a failure.
+      - name: Install packages and libraries for ${{ matrix.target }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if pio pkg install -e ${{ matrix.target }}; then exit 0; fi
+            echo "pio pkg install failed (attempt $attempt), waiting before the next try"
+            sleep $((attempt * 30))
+          done
+          exit 1
 
       # Build and move / rename firmware files
       # Make sure to update bootloader and boot_app0.bin location when the ESP32 core updates
@@ -196,23 +236,23 @@ jobs:
           ls -al ./debug/${{ matrix.chip }}
 
       - name: Upload Firmware Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firmware-binary-${{ matrix.target }}
           path: firmware
 
       - name: Upload Debugging Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firmware-debug-${{ matrix.target }}
           path: debug
 
   package:
-    needs: firmware
-    runs-on: ubuntu-latest
+    needs: [firmware, test]
+    runs-on: ubuntu-26.04
     steps:
       # Checkout ESPixelStick
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set release flag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -220,19 +260,20 @@ jobs:
           echo "ESPS_RELEASE=''" >> $GITHUB_ENV
 
       # Download firmware binary artifact
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist/firmware
           pattern: firmware-binary-*
           merge-multiple: true
 
       # Install Node
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "latest"
       - run: npm install
-
-      # Build and move the web pages
+      - run: npm install -g gulp-cli
+        
+        # Build and move the web pages
       - name: Compile Web Pages
         run: |
           gulp
@@ -255,18 +296,18 @@ jobs:
         working-directory: dist
 
       - name: Upload Release Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Release Archive
           path: ${{ env.ARCHFILE }}
 
   release:
     needs: package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Download Package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: Release Archive
       - name: Create Draft Release

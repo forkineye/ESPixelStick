@@ -18,6 +18,8 @@
 *
 */
 
+#define FPP_VARIANT_NAME "ESP01S"
+
 //Output Manager
 // MAX 1 Serial port on ESP8266
 const OM_OutputPortDefinition_t OM_OutputPortDefinitions[] =
@@ -45,6 +47,7 @@ const OM_OutputPortDefinition_t OM_OutputPortDefinitions[] =
 #define SUPPORT_OutputProtocol_UCS1903          // OM_SERIAL
 #define SUPPORT_OutputProtocol_UCS8903          // OM_SERIAL
 // #define SUPPORT_OutputProtocol_WS2801           // OM_SPI
+#define SUPPORT_OutputProtocol_WS2805           // OM_SERIAL
 #define SUPPORT_OutputProtocol_WS2811           // OM_SERIAL
 #define SUPPORT_OutputProtocol_Relay            // OM_RELAY
 // #define SUPPORT_OutputProtocol_Servo_PCA9685    // OM_I2C

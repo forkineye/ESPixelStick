@@ -3,7 +3,7 @@
 * OutputPixel.h - Pixel driver code for ESPixelStick
 *
 * Project: ESPixelStick - An ESP8266 / ESP32 and E1.31 based pixel driver
-* Copyright (c) 2015, 2022 Shelby Merrick
+* Copyright (c) 2015, 2026 Shelby Merrick
 * http://www.forkineye.com
 *
 *  This program is provided free for you to use in any way that you wish,
@@ -35,6 +35,12 @@ protected:
     uint16_t  InterFrameGapInMicroSec = 300;
 
     void SetFrameDurration (float IntensityBitTimeInUs, uint16_t BlockSize = 1, float BlockDelayUs = 0.0, uint OutBitsPerDataBit = 8);
+
+    #ifdef SUPPORT_OutputProtocol_GECE
+    uint32_t ISR_PixelSendGECEIntensity();
+    void ClearGecePixelId() {GECEPixelId = 0;}
+    uint32_t GetGecePixelId() {return GECEPixelId;}
+    #endif // def SUPPORT_OutputProtocol_GECE
 
 private:
 #define PIXEL_DEFAULT_INTENSITY_BYTES_PER_PIXEL 3
@@ -99,15 +105,15 @@ private:
     uint32_t   GetNextIntensityToSendFailedCounter = 0;
     uint32_t   LastGECEdataSent                    = uint32_t(-1);
     uint32_t   NumGECEdataSent                     = 0;
+#define INC_PIXEL_DEBUG_COUNTER(c) ++c
+#else
+#define INC_PIXEL_DEBUG_COUNTER(c)
 #endif // def USE_PIXEL_DEBUG_COUNTERS
 
     // functions used to implement pixel FSM
     uint32_t ISR_FramePrependData();
     uint32_t ISR_PixelPrependNulls();
     uint32_t ISR_PixelSendPrependIntensity();
-#ifdef SUPPORT_OutputProtocol_GECE
-    uint32_t ISR_PixelSendGECEIntensity();
-#endif // def SUPPORT_OutputProtocol_GECE
     uint32_t ISR_PixelSendIntensity();
     uint32_t ISR_PixelAppendNulls();
     uint32_t ISR_FrameAppendData();
@@ -123,7 +129,8 @@ private:
             uint8_t r;
             uint8_t g;
             uint8_t b;
-            uint8_t w;
+            uint8_t w1;
+            uint8_t w2;
         } offset;
         uint8_t Array[4];
     } ColorOffsets_t;
@@ -145,11 +152,12 @@ private:
     void updateColorOrderOffsets(); ///< Update color order
     bool validate ();        ///< confirm that the current configuration is valid
     inline uint32_t CalculateIntensityOffset(uint32_t ChannelId);
-    uint32_t ISR_GetIntensityData();
+    // uint32_t ISR_GetIntensityData();
 
 public:
     c_OutputPixel (OM_OutputPortDefinition_t & OutputPortDefinition,
-                   c_OutputMgr::e_OutputProtocolType outputType);
+                   c_OutputMgr::e_OutputProtocolType outputType, 
+                   const String defaultColorOrder = "rgb");
     virtual ~c_OutputPixel ();
 
     // functions to be provided by the derived class
@@ -164,8 +172,8 @@ public:
     virtual  void         ReadChannelData (uint32_t StartChannelId, uint32_t ChannelCount, byte *pTargetData);
     inline   void         SetIntensityBitTimeInUS (float value) { IntensityBitTimeInUs = value; }
              void         SetIntensityDataWidth(uint32_t value);
-    virtual  void         StartNewFrame();
-    inline   bool IRAM_ATTR ISR_MoreDataToSend () {return (&c_OutputPixel::ISR_FrameDone != FrameStateFuncPtr);}
+             void         ISR_StartNewFrame();
+    inline   bool         ISR_MoreDataToSend () {return (&c_OutputPixel::ISR_FrameDone != FrameStateFuncPtr);}
              bool         ISR_GetNextIntensityToSend (uint32_t &DataToSend);
              void         SetPixelCount(uint32_t value) {pixel_count = value;}
     inline   uint32_t     GetPixelCount() {return pixel_count;}

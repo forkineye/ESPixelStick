@@ -17,7 +17,7 @@
 *
 */
 #include "ESPixelStick.h"
-#if defined(SUPPORT_OutputProtocol_GECE) && defined(ARDUINO_ARCH_ESP32)
+#if defined(SUPPORT_OutputProtocol_GECE) && defined(SUPPORT_RMT)
 
 #include "output/OutputGECERmt.hpp"
 
@@ -30,7 +30,7 @@ static bool IRAM_ATTR ISR_GetNextBitToSendBase (void * arg, rmt_item32_t & DataT
 //----------------------------------------------------------------------------
 static void StartNewDataFrameBase(void * arg)
 {
-    return reinterpret_cast<c_OutputGECERmt*>(arg)->StartNewDataFrame();
+    return reinterpret_cast<c_OutputGECERmt*>(arg)->ISR_StartNewDataFrame();
 }
 
 //----------------------------------------------------------------------------
@@ -87,6 +87,8 @@ bool c_OutputGECERmt::SetConfig (ArduinoJson::JsonObject& jsonConfig)
     OutputRmtConfig.arg                     = this;
     OutputRmtConfig.ISR_GetNextIntensityBit = ISR_GetNextBitToSendBase;
     OutputRmtConfig.StartNewDataFrame       = StartNewDataFrameBase;
+    OutputRmtConfig.BufferStart             = ISR_GetBufferAddress();
+    OutputRmtConfig.NumBytesInFrame         = OM_MAX_NUM_CHANNELS;
 
     Rmt.Begin(OutputRmtConfig, this);
 
@@ -113,7 +115,7 @@ void c_OutputGECERmt::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     Rmt.GetStatus (jsonStatus);
 
     #ifdef GECE_RMT_DEBUG_COUNTERS
-    JsonObject JsonCounters = jsonStatus["JsonCounters"].to<JsonObject>();
+    JsonObject JsonCounters = jsonStatus["OutputGECERmt"].to<JsonObject>();
     JsonWrite(JsonCounters, "GetNextBit",  RmtDebugCounters.GetNextBit);
     JsonWrite(JsonCounters, "FrameStarts", RmtDebugCounters.FrameStarts);
     JsonWrite(JsonCounters, "FrameEnds",   RmtDebugCounters.FrameEnds);
@@ -168,13 +170,13 @@ bool c_OutputGECERmt::RmtPoll ()
 } // Poll
 
 //----------------------------------------------------------------------------
-void c_OutputGECERmt::StartNewDataFrame()
+void IRAM_ATTR c_OutputGECERmt::ISR_StartNewDataFrame()
 {
     // DEBUG_START;
     // DEBUG_V(String("frame started on ") + String(OutputPortDefinition.gpios.data));
     INC_GECE_RMT_DEBUG_COUNTERS(FrameStarts);
     StartBitCount = 1;
-    StartNewFrame();
+    ISR_StartNewFrame();
 
     // DEBUG_END;
 } // StartNewDataFrame
@@ -238,4 +240,4 @@ void c_OutputGECERmt::PauseOutput (bool State)
     // DEBUG_END;
 } // PauseOutput
 
-#endif // defined(SUPPORT_OutputProtocol_GECE) && defined(ARDUINO_ARCH_ESP32)
+#endif // defined(SUPPORT_OutputProtocol_GECE) && defined(SUPPORT_RMT)

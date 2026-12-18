@@ -18,6 +18,8 @@
 *
 */
 
+#define FPP_VARIANT_NAME "Olimex_Gateway"
+
 /*
  * Pinout for Olimex ESP32-GATEWAY
  * https://www.olimex.com/Products/IoT/ESP32/ESP32-GATEWAY/open-source-hardware
@@ -99,6 +101,7 @@ const OM_OutputPortDefinition_t OM_OutputPortDefinitions[] =
 #define SUPPORT_OutputProtocol_UCS1903          // OM_SERIAL
 #define SUPPORT_OutputProtocol_UCS8903          // OM_SERIAL
 // #define SUPPORT_OutputProtocol_WS2801           // OM_SPI
+#define SUPPORT_OutputProtocol_WS2805           // OM_SERIAL
 #define SUPPORT_OutputProtocol_WS2811           // OM_SERIAL
 #define SUPPORT_OutputProtocol_Relay            // OM_RELAY
 // #define SUPPORT_OutputProtocol_Servo_PCA9685    // OM_I2C

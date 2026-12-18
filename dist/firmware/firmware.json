@@ -585,6 +585,41 @@
             }
         },
         {
+            "name": "QUINLED DIG OCTA Brainboard v4",
+            "description": "QuinLED Dig-Octa Brainboard-32-8L v4r1 (card on 15/16/17/36, PHY clock in on GPIO0)",
+            "chip": "esp32",
+            "appbin": "esp32/esp32_quinled_dig_octa_v4-app.bin",
+            "esptool": {
+                "baudrate": "460800",
+                "options": "--before default_reset --after hard_reset",
+                "flashcmd": "write_flash -z"
+            },
+            "binfiles": [
+                {
+                    "name": "esp32/esp32_quinled_dig_octa_v4-bootloader.bin",
+                    "offset": "0x1000"
+                },
+                {
+                    "name": "esp32/esp32_quinled_dig_octa_v4-partitions.bin",
+                    "offset": "0x8000"
+                },
+                {
+                    "name": "esp32/boot_app0.bin",
+                    "offset": "0xe000"
+                },
+                {
+                    "name": "esp32/esp32_quinled_dig_octa_v4-app.bin",
+                    "offset": "0x10000"
+                }
+            ],
+            "filesystem": {
+                "page": "256",
+                "block": "4096",
+                "size": "0x50000",
+                "offset": "0x3B0000"
+            }
+        },
+        {
             "name": "QUINLED QUAD AE+",
             "description": "ESP32 module with NO PSRAM support for DIY builds",
             "chip": "esp32",
@@ -1145,6 +1180,41 @@
             }
         },
         {
+            "name": "ESP32 Tetra2go ETH",
+            "description": "D1 ESP32 based quad controller",
+            "chip": "esp32",
+            "appbin": "esp32/esp32_tetra2go_eth-app.bin",
+            "esptool": {
+                "baudrate": "460800",
+                "options": "--before default_reset --after hard_reset",
+                "flashcmd": "write_flash -z"
+            },
+            "binfiles": [
+                {
+                    "name": "esp32/esp32_tetra2go_eth-bootloader.bin",
+                    "offset": "0x01000"
+                },
+                {
+                    "name": "esp32/esp32_tetra2go_eth-partitions.bin",
+                    "offset": "0x08000"
+                },
+                {
+                    "name": "esp32/boot_app0.bin",
+                    "offset": "0x0e000"
+                },
+                {
+                    "name": "esp32/esp32_tetra2go_eth-app.bin",
+                    "offset": "0x10000"
+                }
+            ],
+            "filesystem": {
+                "page": "256",
+                "block": "4096",
+                "size": "0x50000",
+                "offset": "0x3B0000"
+            }
+        },
+        {
             "name": "ESP32 Octa2go",
             "description": "D1 ESP32 based quad controller",
             "chip": "esp32",
@@ -1180,8 +1250,43 @@
             }
         },
         {
-            "name": "ESP32 Solo2go",
+            "name": "ESP32 Octa2go ETH",
             "description": "D1 ESP32 based quad controller",
+            "chip": "esp32",
+            "appbin": "esp32/esp32_octa2go_eth-app.bin",
+            "esptool": {
+                "baudrate": "460800",
+                "options": "--before default_reset --after hard_reset",
+                "flashcmd": "write_flash -z"
+            },
+            "binfiles": [
+                {
+                    "name": "esp32/esp32_octa2go_eth-bootloader.bin",
+                    "offset": "0x01000"
+                },
+                {
+                    "name": "esp32/esp32_octa2go_eth-partitions.bin",
+                    "offset": "0x08000"
+                },
+                {
+                    "name": "esp32/boot_app0.bin",
+                    "offset": "0x0e000"
+                },
+                {
+                    "name": "esp32/esp32_octa2go_eth-app.bin",
+                    "offset": "0x10000"
+                }
+            ],
+            "filesystem": {
+                "page": "256",
+                "block": "4096",
+                "size": "0x50000",
+                "offset": "0x3B0000"
+            }
+        },
+        {
+            "name": "ESP32 Solo2go",
+            "description": "D1 ESP32 based single port controller",
             "chip": "esp32",
             "appbin": "esp32/esp32_solo2go-app.bin",
             "esptool": {
@@ -1215,13 +1320,48 @@
             }
         },
         {
+            "name": "ESP32 Solo2go ETH",
+            "description": "D1 ESP32 based Single Port controller",
+            "chip": "esp32",
+            "appbin": "esp32/esp32_solo2go_eth-app.bin",
+            "esptool": {
+                "baudrate": "460800",
+                "options": "--before default_reset --after hard_reset",
+                "flashcmd": "write_flash -z"
+            },
+            "binfiles": [
+                {
+                    "name": "esp32/esp32_solo2go_eth-bootloader.bin",
+                    "offset": "0x01000"
+                },
+                {
+                    "name": "esp32/esp32_solo2go_eth-partitions.bin",
+                    "offset": "0x08000"
+                },
+                {
+                    "name": "esp32/boot_app0.bin",
+                    "offset": "0x0e000"
+                },
+                {
+                    "name": "esp32/esp32_solo2go_eth-app.bin",
+                    "offset": "0x10000"
+                }
+            ],
+            "filesystem": {
+                "page": "256",
+                "block": "4096",
+                "size": "0x50000",
+                "offset": "0x3B0000"
+            }
+        },
+        {
             "name": "ESP32 KR Lights MSM",
             "description": "ESP32 based 5 port controller",
             "chip": "esp32",
             "appbin": "esp32/esp32_kr_lights_msm-app.bin",
             "esptool": {
                 "baudrate": "460800",
-                "options": "",
+                "options": "--before default_reset --after hard_reset",
                 "flashcmd": "write_flash -z"
             },
             "binfiles": [
@@ -1256,7 +1396,7 @@
             "appbin": "esp32/esp32_ka-app.bin",
             "esptool": {
                 "baudrate": "460800",
-                "options": "",
+                "options": "--before default_reset --after hard_reset",
                 "flashcmd": "write_flash -z"
             },
             "binfiles": [
@@ -1291,7 +1431,7 @@
             "appbin": "esp32/esp32_ka_4-app.bin",
             "esptool": {
                 "baudrate": "460800",
-                "options": "",
+                "options": "--before default_reset --after hard_reset",
                 "flashcmd": "write_flash -z"
             },
             "binfiles": [
@@ -1326,7 +1466,7 @@
             "appbin": "esp32/esp32_breakdancev2-app.bin",
             "esptool": {
                 "baudrate": "460800",
-                "options": "",
+                "options": "--before default_reset --after hard_reset",
                 "flashcmd": "write_flash -z"
             },
             "binfiles": [
@@ -1361,7 +1501,7 @@
             "appbin": "esp32/esp32_relayboardx8-app.bin",
             "esptool": {
                 "baudrate": "460800",
-                "options": "",
+                "options": "--before default_reset --after hard_reset",
                 "flashcmd": "write_flash -z"
             },
             "binfiles": [
@@ -1396,7 +1536,7 @@
             "appbin": "esp32s3/esp32s3_devkitc-app.bin",
             "esptool": {
                 "baudrate": "460800",
-                "options": "",
+                "options": "--before default_reset --after hard_reset",
                 "flashcmd": "write_flash -z"
             },
             "binfiles": [
@@ -1431,7 +1571,7 @@
             "appbin": "esp32s3/esp32s3_devkitc_Internal_SD-app.bin",
             "esptool": {
                 "baudrate": "460800",
-                "options": "",
+                "options": "--before default_reset --after hard_reset",
                 "flashcmd": "write_flash -z"
             },
             "binfiles": [
@@ -1501,7 +1641,7 @@
             "appbin": "esp32/esp32_devkitv_eth-app.bin",
             "esptool": {
                 "baudrate": "460800",
-                "options": "",
+                "options": "--before default_reset --after hard_reset",
                 "flashcmd": "write_flash -z"
             },
             "binfiles": [

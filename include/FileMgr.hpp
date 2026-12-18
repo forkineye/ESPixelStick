@@ -44,9 +44,18 @@ extern SdFat sd;
 #   define ESP_SDFS SdFile
 #endif // !ARDUINO_ARCH_ESP32
 
+// FSEQ V2 files with compressed frame data are converted on cards that are driven through SdFat
+#if defined (SUPPORT_SD) && !defined (SIMULATE_SD) && !defined (SUPPORT_SD_MMC)
+#   define SUPPORT_FSEQ_CONVERT
+#endif // defined (SUPPORT_SD) && !defined (SIMULATE_SD) && !defined (SUPPORT_SD_MMC)
+
 class c_FileMgr
 {
 public:
+#ifdef SUPPORT_BOOT_TRACE
+    void BootTrace (const char * Stage);
+    bool BootTraceCanWrite ();
+#endif // def SUPPORT_BOOT_TRACE
     c_FileMgr ();
     virtual ~c_FileMgr ();
 
@@ -55,6 +64,12 @@ public:
 
     void    Begin     ();
     void    Poll      ();
+    void    SetFtpSessionOpen (bool value) { FtpSessionOpen = value; NoteFtpActivity (); }
+    void    NoteFtpActivity ();
+    bool    IsFtpSessionOpen () { return FtpSessionOpen; }
+    void    NoteCardRoomChanged ();          ///< a file was deleted from the card: sequences that had no room are worth a reboot
+    void    RequestFseqListRebuild ();       ///< rebuild from Poll() a second from now, outside the caller's context
+    void    ServePendingFseqListRebuild (bool Now);  ///< run a requested rebuild once its delay has passed, or at once when Now
     void    GetConfig (JsonObject& json);
     bool    SetConfig (JsonObject& json);
     void    GetStatus (JsonObject& json);
@@ -62,6 +77,7 @@ public:
 
     bool    handleFileUpload (const String & filename, size_t index, uint8_t * data, size_t len, bool final, uint32_t totalLen);
     void    AbortSdFileUpload();
+    bool    SdFileUploadStopsOutputs (); ///< true when an upload has to take the whole output buffer, and the outputs pause for it
 
     typedef std::function<void (JsonDocument& json)> DeserializationHandler;
 
@@ -120,7 +136,7 @@ public:
 #define SD_BLOCK_SIZE 512
 
 #if defined ARDUINO_ARCH_ESP8266
-#   define MAX_SD_BUFFER_SIZE (4 * SD_BLOCK_SIZE)
+#   define MAX_SD_BUFFER_SIZE (7 * SD_BLOCK_SIZE) // as much of the 3,600 byte output buffer as is a whole number of sectors
 #else
 #   define MAX_SD_BUFFER_SIZE (14 * SD_BLOCK_SIZE)
 #endif
@@ -134,6 +150,8 @@ public:
 }
 
 private:
+    void    PollFileConversion ();
+    bool    IsBusyForFileConversion ();
     void    SetSpiIoPins ();
     void    SetSdSpeed ();
     void    ResetSdCard ();
@@ -159,9 +177,13 @@ private:
 
 
     void StartSdCard ();
+    void AddFseqListEntry (fs::File & ListFile, FsFile & CurrentEntry, uint32_t & numFiles,uint64_t & usedBytes, bool DisplayFileNames);
     void listDir (fs::FS& fs, String dirname, uint8_t levels);
     void DescribeSdCardToUser ();
-    void handleFileUploadNewFile (const String & filename);
+    void handleFileUploadNewFile (const String & filename, uint32_t totalLen);
+    bool FlushSdFileBuf (const FileId & FileHandle);
+    uint32_t UploadBufferTailSize ();
+    void ResumeOutputsAfterUpload ();
     void printDirectory (FsFile & dir, int numTabs);
 
     bool     SdCardInstalled = false;
@@ -176,8 +198,20 @@ private:
     #endif // def DEFAULT_SD_POWER_PIN
     FileId   fsUploadFileHandle;
     String   fsUploadFileName;
+    String   fsUploadTempName;              ///< the upload is written under this name and renamed when it is complete
     bool     fsUploadFileSavedIsEnabled = false;
+    bool     fsUploadPausedOutputs = false; ///< the upload took the whole output buffer and paused the outputs
+    uint32_t fsUploadTailSizeDecision = UINT32_MAX; ///< the buffer size SdFileUploadStopsOutputs() decided on for the next upload, UINT32_MAX when it was not asked
     uint32_t fsUploadStartTime;
+    uint32_t fsUploadLastProgressMS = 0;
+    FastTimer FseqListRebuildTimer;          ///< the delay between a rebuild request and the rebuild
+    FastTimer ConvertQuietTimer;             ///< the time nothing may be uploading or playing before the reboot that converts waiting files
+    FastTimer FtpSessionIdleTimer;           ///< runs for ten minutes after each sign of life of the FTP session
+    uint32_t NumFilesToConvert = 0;          ///< compressed sequences the last list build found
+    uint32_t FilesToConvertKB = 0;           ///< their size on the card, compressed as they are
+    uint32_t ConvertSignature = 0;           ///< stands for the set of files the last list build found waiting
+    uint32_t BootConvertSignature = 0;       ///< the same for what the start left waiting: a reboot for that set would change nothing
+    uint32_t NumFilesWithoutRoom = 0;        ///< of the waiting files, those the card had no room to convert
     char     FtpUserName[65] = "esps";
     char     FtpPassword[65] = "esps";
     char     WelcomeString[65] = "ESPS V4 FTP";
@@ -185,6 +219,11 @@ private:
     uint64_t SdCardSize = 0;
     uint32_t MaxSdSpeed = MaxSdTransSpeedMHz;
     bool     FoundZipFile = false;
+    bool     ConvertRebootArmed = false;     ///< files wait that the start did not leave waiting, so a reboot to convert or unzip is worth taking
+    bool     FtpSessionOpen = false;
+    bool     ConvertRebootRequested = false; ///< the reboot to convert is counting down
+    bool     ConvertQuietCounting = false;   ///< ConvertQuietTimer is running
+    bool     FseqListRebuildRequested = false; ///< FseqListRebuildTimer is running for a request
 
 public: struct __attribute__((__packed__, aligned(4))) CSD {
 	public: union {
@@ -270,11 +309,13 @@ public: struct __attribute__((__packed__, aligned(4))) CSD {
         String      Filename;
         FileMode    mode = FileMode::FileRead;
         bool        IsOpen = false;
+        bool        IsOutputBufferTail = false; ///< the buffer is the end of the output buffer, lent by OutputMgr::ReserveBufferTail()
         struct
         {
             byte     *DataBuffer = nullptr;
             uint64_t  size = 0;
             uint64_t  offset = 0;
+            uint64_t  BytesSinceSync = 0;
         } buffer;
     };
 
@@ -313,3 +354,10 @@ protected:
 #endif // def DEBUG_FILE_HANDLE
 
 extern c_FileMgr FileMgr;
+
+// Boot trace markers compile to nothing unless SUPPORT_BOOT_TRACE is defined
+#ifdef SUPPORT_BOOT_TRACE
+#define BOOT_TRACE(Stage) FileMgr.BootTrace (Stage)
+#else
+#define BOOT_TRACE(Stage)
+#endif // def SUPPORT_BOOT_TRACE

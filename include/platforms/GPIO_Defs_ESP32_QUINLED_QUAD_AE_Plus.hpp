@@ -18,6 +18,9 @@
  *
  */
 
+ #define FPP_VARIANT_NAME "QUINLED_QUAD_AE_Plus"
+
+
 // Output Manager
 // MAX 8 Serial port on ESP32
 const OM_OutputPortDefinition_t OM_OutputPortDefinitions[] =
@@ -65,6 +68,7 @@ const OM_OutputPortDefinition_t OM_OutputPortDefinitions[] =
 #define SUPPORT_OutputProtocol_UCS1903          // UART / RMT
 #define SUPPORT_OutputProtocol_UCS8903          // UART / RMT
 // #define SUPPORT_OutputProtocol_WS2801           // SPI
+#define SUPPORT_OutputProtocol_WS2805           // UART / RMT
 #define SUPPORT_OutputProtocol_WS2811           // UART / RMT
 #define SUPPORT_OutputProtocol_Relay            // GPIO
 // #define SUPPORT_OutputProtocol_Servo_PCA9685    // I2C (default pins)

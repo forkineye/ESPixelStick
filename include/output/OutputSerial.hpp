@@ -43,10 +43,10 @@ public:
             uint32_t    GetNumOutputBufferChannelsServiced () { return OutputBufferSize; };
             void        SetOutputBufferSize (uint32_t NumChannelsAvailable);
             uint32_t    Poll = 0;
-            void        StartNewFrame();
+            void        ISR_StartNewFrame();
 
-    bool IRAM_ATTR   ISR_GetNextIntensityToSend(uint32_t &DataToSend);
-    bool IRAM_ATTR   ISR_MoreDataToSend() { return (SerialFrameState_t::SerialIdle != SerialFrameState); }
+            bool        ISR_GetNextIntensityToSend(uint32_t &DataToSend);
+    IRAM_ATTR bool      ISR_MoreDataToSend() { return (SerialFrameState_t::SerialIdle != SerialFrameState); }
 
 protected:
     void SetFrameDurration();
@@ -100,7 +100,7 @@ private:
     const uint8_t FireGodNumMaxControllers = 4;
     const uint8_t FireGodNumChanPerController = 32;
 
-#define USE_SERIAL_DEBUG_COUNTERS
+// #define USE_SERIAL_DEBUG_COUNTERS
 #ifdef USE_SERIAL_DEBUG_COUNTERS
     uint32_t   IntensityBytesSent = 0;
     uint32_t   IntensityBytesSentLastFrame = 0;

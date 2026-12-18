@@ -1,7 +1,7 @@
 /*
 * c_FPPDiscovery.cpp
 
-* Copyright (c) 2021, 2025 Shelby Merrick
+* Copyright (c) 2021, 2026 Shelby Merrick
 * http://www.forkineye.com
 *
 *  This program is provided free for you to use in any way that you wish,
@@ -24,15 +24,9 @@
 #include "network/NetworkMgr.hpp"
 #include <Int64String.h>
 #include <time.h>
-
-#ifdef ARDUINO_ARCH_ESP32
-#   define FPP_TYPE_ID          0xC3
-#   define FPP_VARIANT_NAME     (String(CN_ESPixelStick) + "-ESP32")
-
-#else
-#   define FPP_TYPE_ID          0xC2
-#   define FPP_VARIANT_NAME     (String(CN_ESPixelStick) + "-ESP8266")
-#endif
+#ifdef ARDUINO_ARCH_ESP8266
+#include <umm_malloc/umm_malloc_cfg.h>
+#endif // def ARDUINO_ARCH_ESP8266
 
 #define FPP_DISCOVERY_PORT 32320
 static const String ulrCommand  = "command";
@@ -53,7 +47,7 @@ void c_FPPSemaphore::Take ()
     {
         // DEBUG_V("Previous Operation In Progress. Ignore this request");
         // LOG_PORT.print("1");
-        delay(10);
+        SafeDelay(10);
     }
     ProcessingWebRequest = true;
 #endif // def ARDUINO_ARCH_ESP32
@@ -65,7 +59,7 @@ void c_FPPSemaphore::Give ()
 #ifdef ARDUINO_ARCH_ESP32
     xSemaphoreGive( xSemaphore );
 #else
-    delay(5);
+    SafeDelay(5);
     ProcessingWebRequest = false;
 #endif // def foo
 } // c_FPPSemaphore
@@ -292,13 +286,6 @@ void c_FPPDiscovery::ProcessReceivedUdpPacket (AsyncUDPPacket & UDPpacket)
 
     do // once
     {
-        // We're in an upload, can't be bothered
-        if (inFileUpload)
-        {
-            // DEBUG_V ("In Upload, Ignore message");
-            break;
-        }
-
         FPPPacket* fppPacket = reinterpret_cast<FPPPacket*>(UDPpacket.data ());
         // DEBUG_V (String ("Received UDP packet from: ") + UDPpacket.remoteIP ().toString ());
         // DEBUG_V (String ("                 Sent to: ") + UDPpacket.localIP ().toString ());
@@ -595,7 +582,7 @@ void c_FPPDiscovery::sendPingPacket (IPAddress destination)
     NetworkMgr.GetHostname (Hostname);
     SafeStrncpy (packet.hostName, Hostname.c_str (), sizeof(packet.hostName));
     SafeStrncpy (packet.version, ConstConfig.Version, sizeof(packet.version));
-    SafeStrncpy (packet.hardwareType, FPP_VARIANT_NAME.c_str(), sizeof(packet.hardwareType));
+    SafeStrncpy (packet.hardwareType, FPP_VARIANT_NAME, sizeof(packet.hardwareType));
     packet.ranges[0] = 0;
 
     // DEBUG_V(String("     packet.version: '") + String(packet.version) + "'");
@@ -951,11 +938,9 @@ void c_FPPDiscovery::ProcessFile (
             break;
         }
 
-        uint32_t ContentLength = 0;
-        if(request->hasHeader(F("Content-Length")))
-        {
-            ContentLength = atoi (request->getHeader(F("Content-Length"))->value().c_str());
-        }
+        // ContentLength is the size of the file when the caller knows it (a raw body), and 0 when it does not:
+        // the Content-Length header of a multipart upload also counts the framing around the file, so it
+        // cannot be compared with the bytes of the file that arrive.
 
         // DEBUG_V (String ("         name: ") + filename);
         // DEBUG_V (String ("        index: ") + String (index));
@@ -973,14 +958,12 @@ void c_FPPDiscovery::ProcessFile (
             }
             // DEBUG_V (String ("         name: ") + filename);
             // DEBUG_V(String("Current CPU ID: ") + String(xPortGetCoreID()));
-            // DEBUG_V("wait for the player to become idle");
             // DEBUG_V (String ("ContentLength: ") + String (ContentLength));
-            // DEBUG_V("Stop Input");
-            StopPlaying();
             inFileUpload = true;
             SafeStrncpy(UploadFileName, filename.c_str(), sizeof(UploadFileName));
-            InputMgr.SetOperationalState(false);
-            OutputMgr.PauseOutputs(true);
+            // a connection that closes before the last chunk never delivers a final chunk: clean up then
+            pUploadRequest = request;
+            request->onDisconnect ([this, request] () { UploadConnectionClosed (request); });
         }
         else if(!String(UploadFileName).equals(filename))
         {
@@ -994,6 +977,30 @@ void c_FPPDiscovery::ProcessFile (
             // DEBUG_V("New file starting. Aborting: '" + String(UploadFileName) + "' and starting '" + filename + "'");
             FileMgr.AbortSdFileUpload();
             SafeStrncpy(UploadFileName, filename.c_str(), sizeof(UploadFileName));
+            pUploadRequest = request;
+            request->onDisconnect ([this, request] () { UploadConnectionClosed (request); });
+        }
+
+        if (0 == index)
+        {
+            // The upload buffers its data in the end of the output buffer when the configured outputs leave enough of
+            // it free, and the show keeps running. Otherwise it takes the whole buffer, as it always did: FileMgr pauses
+            // the outputs and the inputs for it and puts them back when the upload is over, complete or not. The player
+            // has to be gone before the first chunk lands in its buffer. Decided for every file, so a file that
+            // replaces an upload in progress gets its own decision.
+            if (FileMgr.SdFileUploadStopsOutputs ())
+            {
+                // DEBUG_V("wait for the player to become idle");
+                StopPlaying ();
+            }
+        }
+
+        if (final && InputFPPRemote && InputFPPRemote->IsPlayingFile (String (UploadFileName)))
+        {
+            // the copy being played is about to be replaced: close it before the rename; the new one starts on the
+            // master's next SYNC. The input's own StopPlaying, not this class's wrapper: the wrapper only acts
+            // in FPP remote mode, and a locally configured sequence has the file open just the same.
+            InputFPPRemote->StopPlaying ();
         }
 
         // DEBUG_V("Write the file block");
@@ -1008,18 +1015,7 @@ void c_FPPDiscovery::ProcessFile (
         // DEBUG_V();
         if (final || writeFailed)
         {
-            inFileUpload = false;
-            memset(UploadFileName, 0x0, sizeof(UploadFileName));
-            writeFailed = false;
-            OutputMgr.ClearBuffer();
-            InputMgr.SetOperationalState(true);
-            OutputMgr.PauseOutputs(false);
-            FeedWDT();
-            delay(1000);
-            FeedWDT();
-            // DEBUG_V("Allow file to play");
-            String temp = String(UploadFileName);
-            StartPlaying(temp, 0.0);
+            UploadEnded ();
         }
 
     } while (false);
@@ -1027,6 +1023,33 @@ void c_FPPDiscovery::ProcessFile (
     // DEBUG_END;
 
 } // ProcessFile
+
+//-----------------------------------------------------------------------------
+// The connection carrying an upload closed before the last chunk of the file arrived.
+void c_FPPDiscovery::UploadConnectionClosed (AsyncWebServerRequest * request)
+{
+    if (inFileUpload && (request == pUploadRequest))
+    {
+        logcon (String (F ("Upload File: '")) + UploadFileName + F ("' connection closed before the end of the file"));
+        FileMgr.AbortSdFileUpload ();
+        UploadEnded ();
+    }
+} // UploadConnectionClosed
+
+//-----------------------------------------------------------------------------
+// The upload is over, complete or not. FileMgr has put back whatever it took from the outputs and the inputs by
+// now; a sequence the master is playing starts again on its next SYNC.
+void c_FPPDiscovery::UploadEnded ()
+{
+    // DEBUG_START;
+
+    inFileUpload = false;
+    pUploadRequest = nullptr;
+    memset(UploadFileName, 0x0, sizeof(UploadFileName));
+    writeFailed = false;
+
+    // DEBUG_END;
+} // UploadEnded
 
 //-----------------------------------------------------------------------------
 void c_FPPDiscovery::ProcessBody (
@@ -1079,7 +1102,7 @@ void c_FPPDiscovery::ProcessBody (
 
         } // end 0 == index
 
-        ProcessFile (request, UploadFileName, index, data, len, (total <= (index + len)), 0);
+        ProcessFile (request, UploadFileName, index, data, len, (total <= (index + len)), total);
 
     } while (false);
 
@@ -1093,27 +1116,128 @@ void c_FPPDiscovery::GetSysInfoJSON (JsonObject & jsonResponse)
     String Hostname;
     NetworkMgr.GetHostname (Hostname);
 
+/*
+{
+    "HostName": "FPP-10-TEST",
+    "HostDescription": "",
+    "Platform": "Raspberry Pi",
+    "Variant": "Pi 3 Model B+",
+    "SubPlatform": "Raspberry Pi 3 Model B Plus Rev 1.3",
+    "backgroundColor": "",
+    "Mode": "player",
+    "Logo": "Raspberry_Pi_3Bplus.svg",
+    "Version": "10.1.2",
+    "Branch": "v10.1",
+    "multisync": false,
+    "OSVersion": "v2026-09 (32bit)",
+    "OSRelease": "Raspbian GNU/Linux 13 (trixie)",
+    "channelRanges": "0-299",
+    "majorVersion": 10,
+    "minorVersion": 1,
+    "typeId": 9,
+    "channelInputsEnabled": false,
+    "channelOutputsEnabled": false,
+    "uuid": "M1-000000004735f3f4",
+    "capeInfo": {
+      "name": "PiHat",
+      "id": "PiHat",
+      "version": "1.0"
+    },
+    "Utilization": {
+      "CPU": 1.2597480503899163,
+      "Memory": 18.93158746131017,
+      "Uptime": "0:9",
+      "Disk": {
+        "Media": {
+          "Free": 11313795072,
+          "Total": 15107252224
+        },
+        "Root": {
+          "Free": 11313795072,
+          "Total": 15107252224
+        }
+      }
+    },
+    "Kernel": "6.18.52-v7+",
+    "LocalGitVersion": "0fc2559a7",
+    "RemoteGitVersion": "0fc2559a7",
+    "UpgradeSource": "github.com",
+    "IPs": [
+      "192.168.10.198"
+    ]
+  }
+*/
+
     JsonWrite(jsonResponse, CN_HostName,           Hostname);
     JsonWrite(jsonResponse, F ("HostDescription"), config.id);
     JsonWrite(jsonResponse, CN_Platform,           String(CN_ESPixelStick));
     JsonWrite(jsonResponse, F ("Variant"),         FPP_VARIANT_NAME);
+    JsonWrite(jsonResponse, F ("SubPlatform"),     "");
+    JsonWrite(jsonResponse, F ("backgroundColor"), "");
     JsonWrite(jsonResponse, F ("Mode"),            String((FileMgr.SdCardIsInstalled ()) ? CN_remote : CN_bridge));
     JsonWrite(jsonResponse, CN_Version,            ConstConfig.Version);
-
+    JsonWrite(jsonResponse, F ("Branch"),          "");
+    JsonWrite(jsonResponse, F ("multisync"),    false);
+    JsonWrite(jsonResponse, F ("OSVersion"),    "");
+    JsonWrite(jsonResponse, F ("OSRelease"),    "");
+    // No "channelRanges" field: xLights FPP Connect uses it in place of the controller range from
+    // its own setup, and a bare "0" is read as channels 0-3, so the uploaded sequence held 4 channels.
     JsonWrite(jsonResponse, F ("majorVersion"), (uint16_t)atoi (ConstConfig.Version));
     JsonWrite(jsonResponse, F ("minorVersion"), (uint16_t)atoi (&ConstConfig.Version[2]));
     JsonWrite(jsonResponse, F ("typeId"),       FPP_TYPE_ID);
+    JsonWrite(jsonResponse, F ("channelInputsEnabled"), true);
+    JsonWrite(jsonResponse, F ("channelOutputsEnabled"), true);
     JsonWrite(jsonResponse, F ("UUID"),         NetworkMgr.GetWiFiMacAddress());
+
 #ifdef SUPPORT_UNZIP
     JsonWrite(jsonResponse, F ("zip"),          true);
 #else
     // JsonWrite(jsonResponse, F ("zip"),          false);
 #endif // def SUPPORT_UNZIP
 
-    JsonObject jsonResponseUtilization = jsonResponse[F ("Utilization")].to<JsonObject> ();
-    JsonWrite(jsonResponseUtilization, F ("MemoryFree"), ESP.getFreeHeap ());
-    JsonWrite(jsonResponseUtilization, F ("Uptime"),     millis ());
+#ifdef SUPPORT_FSEQ_CONVERT
+    // The compressions of an FSEQ V2 file that this controller converts by itself once the file is on the card.
+    // A sequencer that knows this key can send the compressed sequence as it is, in place of a zip archive or of
+    // the uncompressed file.
+    JsonArray jsonFseqCompression = jsonResponse[F ("fseqCompression")].to<JsonArray> ();
+    jsonFseqCompression.add (F ("zstd"));
+    jsonFseqCompression.add (F ("zlib"));
+#endif // def SUPPORT_FSEQ_CONVERT
 
+    JsonObject jsonResponseUtilization = jsonResponse[F ("Utilization")].to<JsonObject> ();
+    // FPP shows this field as the percentage of memory in use
+#ifdef ARDUINO_ARCH_ESP8266
+    uint32_t HeapSize = UMM_MALLOC_CFG_HEAP_SIZE;
+#else
+    uint32_t HeapSize = ESP.getHeapSize ();
+#endif // def ARDUINO_ARCH_ESP8266
+    uint32_t FreeHeap = ESP.getFreeHeap ();
+    double   MemoryUsedPercent = (HeapSize > FreeHeap) ? (100.0 * double(HeapSize - FreeHeap)) / double(HeapSize) : 0.0;
+    JsonWrite(jsonResponseUtilization, F ("Memory"), MemoryUsedPercent);
+    JsonWrite(jsonResponseUtilization, F ("MemoryFree"), FreeHeap);
+
+    double   uptimeMS  = millis ();
+    double   UpSeconds = uptimeMS / 1000.0;
+    JsonWrite(jsonResponseUtilization, F ("uptimeDays"), UpSeconds / 86400.0);
+    JsonWrite(jsonResponseUtilization, F ("uptimeHours"), UpSeconds / 3600.0);
+    JsonWrite(jsonResponseUtilization, F ("uptimeMinutes"), UpSeconds / 60.0);
+    JsonWrite(jsonResponseUtilization, F ("uptimeSeconds"), int(UpSeconds) % 60);
+    JsonWrite(jsonResponseUtilization, F ("uptimeStr"), String(int(uptimeMS / (1000.0 * 60.0 * 60.0 * 24.0))) + " Days, " + String(int(uptimeMS / (1000.0 * 60.0 * 60.0)) % 24) + " hours, " + String(int(uptimeMS / (1000.0 * 60.0) ) % 60) + " minutes, " + String(int(uptimeMS / 1000.0) % 60) + " seconds");
+    JsonWrite(jsonResponseUtilization, F ("uptimeTotalSeconds"), int(UpSeconds));
+
+    char buf[32];
+    sprintf(buf, "%02d:%02d", int(UpSeconds) / 60, int(UpSeconds) % 60);
+    JsonWrite(jsonResponseUtilization, F ("Uptime"), buf);
+
+/*
+    "uptime": "00:38",
+    "uptimeDays": 0.0004398148148148148,
+    "uptimeHours": 0.010555555555555556,
+    "uptimeMinutes": 0.6333333333333333,
+    "uptimeSeconds": 38,
+    "uptimeStr": "0 days, 0 hours, 0 minutes, 38 seconds",
+    "uptimeTotalSeconds": 38,
+*/
     JsonWrite(jsonResponse, CN_rssi, WiFi.RSSI ());
     JsonArray jsonResponseIpAddresses = jsonResponse[F ("IPS")].to<JsonArray> ();
     jsonResponseIpAddresses.add(NetworkMgr.GetlocalIP ().toString ());
@@ -1147,7 +1271,8 @@ void c_FPPDiscovery::GetStatusJSON (JsonObject & JsonData, bool adv)
     JsonWrite(JsonData, F ("fppd"),           F ("running"));
     JsonWrite(JsonData, F ("current_song"),   emptyString);
 
-    if (false == PlayingFile())
+    // a player that is waiting for its sequence to open has no file name yet: that is still idle
+    if ((false == PlayingFile()) || (false == InputFPPRemote->HasFileName ()))
     {
         JsonWrite(JsonData, CN_current_sequence,   emptyString);
         JsonWrite(JsonData, CN_playlist,           emptyString);
@@ -1412,13 +1537,6 @@ void c_FPPDiscovery::StartPlaying (String & FileName, float SecondsElapsed)
         if (!IsEnabled)
         {
             // DEBUG_V ("Not Enabled");
-            break;
-        }
-        // DEBUG_V (emptyString);
-
-        if (inFileUpload)
-        {
-            // DEBUG_V ("Uploading");
             break;
         }
         // DEBUG_V (emptyString);

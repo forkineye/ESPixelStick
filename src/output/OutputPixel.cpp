@@ -23,17 +23,17 @@
 
 //----------------------------------------------------------------------------
 c_OutputPixel::c_OutputPixel (OM_OutputPortDefinition_t & OutputPortDefinition,
-                              c_OutputMgr::e_OutputProtocolType outputType) :
+                              c_OutputMgr::e_OutputProtocolType outputType,
+                              String defaultColorOrder) :
     c_OutputCommon (OutputPortDefinition, outputType)
 {
     // DEBUG_START;
 
+    SafeStrncpy(color_order,defaultColorOrder.c_str(), sizeof(color_order));
     updateGammaTable ();
     updateColorOrderOffsets ();
 
     FrameStateFuncPtr = &c_OutputPixel::ISR_FrameDone;
-
-    SafeStrncpy(color_order, String(F("rgb")).c_str(), sizeof(color_order));
 
     // DEBUG_END;
 } // c_OutputPixel
@@ -180,6 +180,7 @@ bool c_OutputPixel::SetConfig (ArduinoJson::JsonObject& jsonConfig)
     // DEBUG_START;
 
     // PrettyPrint(jsonConfig, "SetConfig");
+    c_OutputCommon::SetConfig (jsonConfig);
 
     // enums need to be converted to uints for json
     setFromJSON (color_order,             jsonConfig, CN_color_order);
@@ -187,6 +188,8 @@ bool c_OutputPixel::SetConfig (ArduinoJson::JsonObject& jsonConfig)
     setFromJSON (PixelGroupSize,          jsonConfig, CN_group_size);
     // setFromJSON (PixelGroups,             jsonConfig, CN_groups);
     // handle config sources that do not keep this aligned
+    PixelGroupSize = (2 > PixelGroupSize) ? 1 : PixelGroupSize;
+    
     PixelGroups = pixel_count / PixelGroupSize;
     setFromJSON (zig_size,                jsonConfig, CN_zig_size);
     setFromJSON (gamma,                   jsonConfig, CN_gamma);
@@ -195,8 +198,6 @@ bool c_OutputPixel::SetConfig (ArduinoJson::JsonObject& jsonConfig)
     setFromJSON (PrependNullPixelCount,   jsonConfig, CN_prependnullcount);
     setFromJSON (AppendNullPixelCount,    jsonConfig, CN_appendnullcount);
 
-    c_OutputCommon::SetConfig (jsonConfig);
-
     // DEBUG_V (String (                "gamma: ") + String (gamma));
     // DEBUG_V (String ("PrependNullPixelCount: ") + String (PrependNullPixelCount));
     // DEBUG_V (String (" AppendNullPixelCount: ") + String (AppendNullPixelCount));
@@ -204,7 +205,8 @@ bool c_OutputPixel::SetConfig (ArduinoJson::JsonObject& jsonConfig)
 
     bool response = validate ();
 
-    AdjustedBrightness = map (brightness, 0, 100, 0, 204);
+    // AdjustedBrightness = map (brightness, 0, 100, 1, 256);
+    AdjustedBrightness = map (brightness, 0, 100, 1, 204);
     GECEBrightness = GECE_SET_BRIGHTNESS(map(brightness, 0, 100, 0, 204));
     // DEBUG_V (String ("brightness: ") + String (brightness));
     // DEBUG_V (String ("AdjustedBrightness: ") + String (AdjustedBrightness));
@@ -233,6 +235,7 @@ void c_OutputPixel::updateGammaTable ()
 {
     // DEBUG_START;
     double tempBrightness = double (brightness) / 100.0;
+    // DEBUG_V (String ("    brightness: ") + String (brightness));
     // DEBUG_V (String ("tempBrightness: ") + String (tempBrightness));
 
     for (unsigned int i = 0; i < sizeof (gamma_table); ++i)
@@ -257,24 +260,30 @@ void c_OutputPixel::updateColorOrderOffsets ()
     // DEBUG_V (String (" color_order: ") + color_order);
     // DEBUG_V (String ("_color_order: ") + _color_order);
 
-         if (String (F ("rgb"))  == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 2; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 3; }
-    else if (String (F ("rbg"))  == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 1; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 3; }
-    else if (String (F ("gbr"))  == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 1; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 3; }
-    else if (String (F ("grb"))  == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 2; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 3; }
-    else if (String (F ("brg"))  == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 0; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 3; }
-    else if (String (F ("bgr"))  == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 0; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 3; }
-    else if (String (F ("wrgb")) == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 3; ColorOffsets.offset.w = 0; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("wrbg")) == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 3; ColorOffsets.offset.b = 2; ColorOffsets.offset.w = 0; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("wgbr")) == _color_order) { ColorOffsets.offset.r = 3; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 2; ColorOffsets.offset.w = 0; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("wgrb")) == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 3; ColorOffsets.offset.w = 0; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("wbrg")) == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 3; ColorOffsets.offset.b = 1; ColorOffsets.offset.w = 0; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("wbgr")) == _color_order) { ColorOffsets.offset.r = 3; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 1; ColorOffsets.offset.w = 0; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("rgbw")) == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 2; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("rbgw")) == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 1; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("gbrw")) == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 1; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("grbw")) == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 2; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("brgw")) == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 0; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 4; }
-    else if (String (F ("bgrw")) == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 0; ColorOffsets.offset.w = 3; NumIntensityBytesPerPixel = 4; }
+         if (String (F ("rgb"))   == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 3; }
+    else if (String (F ("rbg"))   == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 1; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 3; }
+    else if (String (F ("gbr"))   == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 1; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 3; }
+    else if (String (F ("grb"))   == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 3; }
+    else if (String (F ("brg"))   == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 0; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 3; }
+    else if (String (F ("bgr"))   == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 0; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 3; }
+    else if (String (F ("wrgb"))  == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 3; ColorOffsets.offset.w1 = 0; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("wrbg"))  == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 3; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 0; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("wgbr"))  == _color_order) { ColorOffsets.offset.r = 3; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 0; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("wgrb"))  == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 3; ColorOffsets.offset.w1 = 0; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("wbrg"))  == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 3; ColorOffsets.offset.b = 1; ColorOffsets.offset.w1 = 0; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("wbgr"))  == _color_order) { ColorOffsets.offset.r = 3; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 1; ColorOffsets.offset.w1 = 0; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("rgbw"))  == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("rbgw"))  == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 1; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("gbrw"))  == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 1; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("grbw"))  == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("brgw"))  == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 0; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("bgrw"))  == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 0; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 4; }
+    else if (String (F ("rgbcc")) == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 5; }
+    else if (String (F ("rbgcc")) == _color_order) { ColorOffsets.offset.r = 0; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 5; }
+    else if (String (F ("gbrcc")) == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 1; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 5; }
+    else if (String (F ("grbcc")) == _color_order) { ColorOffsets.offset.r = 1; ColorOffsets.offset.g = 0; ColorOffsets.offset.b = 2; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 5; }
+    else if (String (F ("brgcc")) == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 2; ColorOffsets.offset.b = 0; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 5; }
+    else if (String (F ("bgrcc")) == _color_order) { ColorOffsets.offset.r = 2; ColorOffsets.offset.g = 1; ColorOffsets.offset.b = 0; ColorOffsets.offset.w1 = 3; ColorOffsets.offset.w2 = 4; NumIntensityBytesPerPixel = 5; }
     else
     {
         // DEBUG_V(String(F("Error: Unsupported Color Order: '")) + _color_order + F("'. Using RGB"));
@@ -282,7 +291,8 @@ void c_OutputPixel::updateColorOrderOffsets ()
         ColorOffsets.offset.r = 0;
         ColorOffsets.offset.g = 1;
         ColorOffsets.offset.b = 2;
-        ColorOffsets.offset.w = 3;
+        ColorOffsets.offset.w1 = 3;
+        ColorOffsets.offset.w2 = 4;
         NumIntensityBytesPerPixel = 3;
     } // default
 
@@ -380,7 +390,7 @@ void IRAM_ATTR c_OutputPixel::ISR_SetStartingSendPixelState()
     }
     else
     {
-#ifdef SUPPORT_OutputProtocol_GECE
+        #ifdef SUPPORT_OutputProtocol_GECE
         if (OutputType == OTYPE_t::OutputProtocol_GECE)
         {
             FrameStateFuncPtr = &c_OutputPixel::ISR_PixelSendGECEIntensity;
@@ -389,27 +399,25 @@ void IRAM_ATTR c_OutputPixel::ISR_SetStartingSendPixelState()
         {
             FrameStateFuncPtr = &c_OutputPixel::ISR_PixelSendIntensity;
         }
-#else
+        #else
         FrameStateFuncPtr = &c_OutputPixel::ISR_PixelSendIntensity;
-#endif // def SUPPORT_OutputProtocol_GECE
+        #endif // def SUPPORT_OutputProtocol_GECE
     }
     // DEBUG_END;
 } // SetStartingSendPixelState
 
 //----------------------------------------------------------------------------
-void c_OutputPixel::StartNewFrame ()
+void IRAM_ATTR c_OutputPixel::ISR_StartNewFrame ()
 {
     // DEBUG_START;
 
-#ifdef USE_PIXEL_DEBUG_COUNTERS
     if (ISR_MoreDataToSend ())
     {
-        AbortFrameCounter++;
+        INC_PIXEL_DEBUG_COUNTER(AbortFrameCounter);
     }
-    FrameStartCounter++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+    INC_PIXEL_DEBUG_COUNTER(FrameStartCounter);
 
-    NextPixelToSend = GetBufferAddress();
+    NextPixelToSend = ISR_GetBufferAddress();
     FramePrependDataCurrentIndex    = 0;
     FrameAppendDataCurrentIndex     = 0;
     SentPixelsCount                 = 0;
@@ -433,14 +441,13 @@ void c_OutputPixel::StartNewFrame ()
         ISR_SetStartingSendPixelState ();
     }
 
-#ifdef USE_PIXEL_DEBUG_COUNTERS
+    #ifdef USE_PIXEL_DEBUG_COUNTERS
     SentPixels         = SentPixelsCount;
     PixelsToSend       = pixel_count;
     IntensityBytesSent = 0;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+    #endif // def USE_PIXEL_DEBUG_COUNTERS
 
-    // NumIntensityBytesPerPixel = 1;
-    ReportNewFrame();
+    c_OutputCommon::ISR_ReportNewFrame();
 
     // DEBUG_END;
 } // StartNewFrame
@@ -456,9 +463,7 @@ void c_OutputPixel::SetIntensityDataWidth(uint32_t DataWidth)
 //----------------------------------------------------------------------------
 uint32_t IRAM_ATTR c_OutputPixel::ISR_FramePrependData()
 {
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-    FramePrependDataCounter++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+    INC_PIXEL_DEBUG_COUNTER(FramePrependDataCounter);
 
     uint32_t response = pFramePrependData[FramePrependDataCurrentIndex];
     if (++FramePrependDataCurrentIndex >= FramePrependDataSize)
@@ -486,9 +491,7 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelPrependNulls()
     uint32_t response = 0x00;
     do // once
     {
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-        PixelPrependNullsCounter++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+        INC_PIXEL_DEBUG_COUNTER(PixelPrependNullsCounter);
 
         if (PixelPrependDataCurrentIndex < PixelPrependDataSize)
         {
@@ -524,10 +527,8 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelPrependNulls()
 //----------------------------------------------------------------------------
 uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelSendPrependIntensity()
 {
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-        PixelSendIntensityCounter++;
-        IntensityBytesSent++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+    INC_PIXEL_DEBUG_COUNTER(PixelSendIntensityCounter);
+    INC_PIXEL_DEBUG_COUNTER(IntensityBytesSent);
 
     uint32_t response = PixelPrependData[PixelPrependDataCurrentIndex++];
 
@@ -540,10 +541,10 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelSendPrependIntensity()
 #ifdef SUPPORT_OutputProtocol_GECE
             if (OutputType == OTYPE_t::OutputProtocol_GECE)
             {
-#ifdef USE_PIXEL_DEBUG_COUNTERS
+                #ifdef USE_PIXEL_DEBUG_COUNTERS
                 LastGECEdataSent = response;
-                NumGECEdataSent++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+                #endif // def USE_PIXEL_DEBUG_COUNTERS
+                INC_PIXEL_DEBUG_COUNTER(NumGECEdataSent);
                 FrameStateFuncPtr = &c_OutputPixel::ISR_PixelSendGECEIntensity;
             }
             else
@@ -564,36 +565,25 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelSendGECEIntensity()
 {
     uint32_t response = 0x00;
 
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-        PixelSendIntensityCounter++;
-        IntensityBytesSent++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+    INC_PIXEL_DEBUG_COUNTER(PixelSendIntensityCounter);
+    INC_PIXEL_DEBUG_COUNTER(IntensityBytesSent);
 
     // build a GECE intensity frame
     response = GECEBrightness;
     response |= GECE_SET_ADDRESS(GECEPixelId++);
-    response |= GECE_SET_RED(ISR_GetIntensityData());
-    response |= GECE_SET_GREEN(ISR_GetIntensityData());
-    response |= GECE_SET_BLUE(ISR_GetIntensityData());
+    // these are order dependant
+    response |= GECE_SET_RED(ISR_PixelSendIntensity());
+    response |= GECE_SET_GREEN(ISR_PixelSendIntensity());
+    response |= GECE_SET_BLUE(ISR_PixelSendIntensity());
+    // end order dependant
 #ifdef USE_PIXEL_DEBUG_COUNTERS
     LastGECEdataSent = response;
-    NumGECEdataSent++;
 #endif // def USE_PIXEL_DEBUG_COUNTERS
+    INC_PIXEL_DEBUG_COUNTER(NumGECEdataSent);
 
     return response;
 }
 #endif // def SUPPORT_OutputProtocol_GECE
-
-//----------------------------------------------------------------------------
-uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelSendIntensity()
-{
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-    PixelSendIntensityCounter++;
-    IntensityBytesSent++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
-
-    return ISR_GetIntensityData();
-} // fPixelSendIntensity
 
 //----------------------------------------------------------------------------
 uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelAppendNulls()
@@ -601,10 +591,9 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelAppendNulls()
     uint32_t response = 0x00;
     do // once
     {
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-        PixelAppendNullsCounter++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
-// pixel prepend goes here
+        INC_PIXEL_DEBUG_COUNTER(PixelAppendNullsCounter);
+        
+        // pixel prepend goes here
         if (PixelPrependDataCurrentIndex < PixelPrependDataSize)
         {
             response = PixelPrependData[PixelPrependDataCurrentIndex++];
@@ -641,9 +630,7 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelAppendNulls()
 //----------------------------------------------------------------------------
 uint32_t IRAM_ATTR c_OutputPixel::ISR_FrameAppendData()
 {
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-    FrameAppendDataCounter++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+    INC_PIXEL_DEBUG_COUNTER(FrameAppendDataCounter)
 
     uint32_t response = pFrameAppendData[FrameAppendDataCurrentIndex];
 
@@ -658,37 +645,29 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_FrameAppendData()
 //----------------------------------------------------------------------------
 uint32_t IRAM_ATTR c_OutputPixel::ISR_FrameDone()
 {
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-    FrameDoneCounter++;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+    INC_PIXEL_DEBUG_COUNTER(FrameDoneCounter);
     return 0x00;
 }
 
 //----------------------------------------------------------------------------
 bool IRAM_ATTR c_OutputPixel::ISR_GetNextIntensityToSend (uint32_t &DataToSend)
 {
-
-#ifdef USE_PIXEL_DEBUG_COUNTERS
-    GetNextIntensityToSendCounter++;
+    INC_PIXEL_DEBUG_COUNTER(GetNextIntensityToSendCounter);
+    #ifdef USE_PIXEL_DEBUG_COUNTERS
     if(!ISR_MoreDataToSend())
     {
-        GetNextIntensityToSendFailedCounter++;
+        INC_PIXEL_DEBUG_COUNTER(GetNextIntensityToSendFailedCounter);
     }
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+    #endif // USE_PIXEL_DEBUG_COUNTERS
 
     DataToSend = (this->*FrameStateFuncPtr)();
-
-    if (InvertData)
-    {
-        DataToSend = ~DataToSend;
-    }
 
     return ISR_MoreDataToSend();
 
 } // NextIntensityToSend
 
 //----------------------------------------------------------------------------
-uint32_t IRAM_ATTR c_OutputPixel::ISR_GetIntensityData()
+uint32_t IRAM_ATTR c_OutputPixel::ISR_PixelSendIntensity()
 {
     uint32_t response = 0;
 
@@ -697,7 +676,6 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_GetIntensityData()
     ++PixelIntensityCurrentIndex;
     if (PixelIntensityCurrentIndex >= OutputBufferSize)
     {
-        // response = 0xaa;
         if (AppendNullPixelCount)
         {
             PixelPrependDataCurrentIndex = 0;
@@ -713,9 +691,9 @@ uint32_t IRAM_ATTR c_OutputPixel::ISR_GetIntensityData()
         }
         else
         {
-#ifdef USE_PIXEL_DEBUG_COUNTERS
+            #ifdef USE_PIXEL_DEBUG_COUNTERS
             IntensityBytesSentLastFrame = IntensityBytesSent;
-#endif // def USE_PIXEL_DEBUG_COUNTERS
+            #endif // def USE_PIXEL_DEBUG_COUNTERS
 
             FrameStateFuncPtr = &c_OutputPixel::ISR_FrameDone;
         }
@@ -791,21 +769,31 @@ void c_OutputPixel::WriteChannelData(uint32_t StartChannelId, uint32_t ChannelCo
 {
     // DEBUG_START;
 
-    if((StartChannelId + ChannelCount) > OutputBufferSize)
+    // if((StartChannelId + ChannelCount) > OutputBufferSize)
     {
         // DEBUG_V("ERROR: Writting beyond the end of the output buffer");
         // DEBUG_V(String("StartChannelId: 0x") + String(StartChannelId, HEX));
         // DEBUG_V(String("  ChannelCount: 0x") + String(ChannelCount));
     }
-    // DEBUG_V(String("         StartChannelId: 0x") + String(StartChannelId, HEX));
-    // DEBUG_V(String("           ChannelCount: 0x") + String(ChannelCount, HEX));
+    // DEBUG_V(String("                   StartChannelId: 0x") + String(StartChannelId, HEX));
+    // DEBUG_V(String("                      ChannelCount: 0x") + String(ChannelCount, HEX));
+    // DEBUG_V(String("                AdjustedBrightness: ") + String(AdjustedBrightness));
 
     uint32_t EndChannelId = StartChannelId + ChannelCount;
     uint32_t SourceDataIndex = 0;
     for (uint32_t currentChannelId = StartChannelId; currentChannelId < EndChannelId; ++currentChannelId, ++SourceDataIndex)
     {
+        // DEBUG_V(String("      pSourceData[SourceDataIndex]: ") + String(pSourceData[SourceDataIndex]));
         uint32_t CurrentIntensityData = gamma_table[pSourceData[SourceDataIndex]];
+        // DEBUG_V(String("              CurrentIntensityData: ") + String(CurrentIntensityData));
         CurrentIntensityData = uint8_t((uint32_t(CurrentIntensityData) * AdjustedBrightness) >> 8);
+
+        if (InvertData)
+        {
+            CurrentIntensityData = ~CurrentIntensityData;
+        }
+    
+        // DEBUG_V(String("              CurrentIntensityData: ") + String(CurrentIntensityData));
         uint32_t CalculatedChannelId = CalculateIntensityOffset(currentChannelId);
         uint8_t *pBuffer = &pOutputBuffer[CalculatedChannelId];
         for(uint32_t CurrentGroupIndex = 0; CurrentGroupIndex < PixelGroupSize; ++CurrentGroupIndex)
@@ -823,7 +811,7 @@ void c_OutputPixel::WriteChannelData(uint32_t StartChannelId, uint32_t ChannelCo
                 break;
             }
 
-            if(uint32_t(pBuffer) >= uint32_t(&(OutputMgr.GetBufferAddress()[OutputMgr.GetBufferSize()])))
+            if(uint32_t(pBuffer) >= uint32_t(&(OutputMgr.ISR_GetBufferAddress()[OutputMgr.GetBufferSize()])))
             {
                 // DEBUG_V("This write is beyond the end of the Global Output buffer");
                 // DEBUG_V(String("      CalculatedChannelId: ") + String(CalculatedChannelId));
@@ -858,6 +846,10 @@ void c_OutputPixel::ReadChannelData(uint32_t StartChannelId, uint32_t ChannelCou
         uint8_t CurrentIntensityData = pOutputBuffer[CalculateIntensityOffset(currentChannelId)];
         // CurrentIntensityData = gamma_table[CurrentIntensityData];
         CurrentIntensityData = uint8_t((uint32_t(CurrentIntensityData << 8) / AdjustedBrightness));
+        if (InvertData)
+        {
+            CurrentIntensityData = ~CurrentIntensityData;
+        }
         pTargetData[SourceDataIndex] = CurrentIntensityData;
     }
 

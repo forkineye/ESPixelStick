@@ -131,15 +131,15 @@ struct FSEQParsedHeader
 };
 
 inline uint64_t read64 (uint8_t* buf, int idx) {
-    uint32_t r1 = (int)(buf[idx + 3]) << 24;
-    r1 |= (int)(buf[idx + 2]) << 16;
-    r1 |= (int)(buf[idx + 1]) << 8;
-    r1 |= (int)(buf[idx]);
+    uint32_t r1 = (uint32_t)(buf[idx + 3]) << 24;
+    r1 |= (uint32_t)(buf[idx + 2]) << 16;
+    r1 |= (uint32_t)(buf[idx + 1]) << 8;
+    r1 |= (uint32_t)(buf[idx]);
 
-    uint32_t r2 = (int)(buf[idx + 7]) << 24;
-    r2 |= (int)(buf[idx + 6]) << 16;
-    r2 |= (int)(buf[idx + 5]) << 8;
-    r2 |= (int)(buf[idx + 4]);
+    uint32_t r2 = (uint32_t)(buf[idx + 7]) << 24;
+    r2 |= (uint32_t)(buf[idx + 6]) << 16;
+    r2 |= (uint32_t)(buf[idx + 5]) << 8;
+    r2 |= (uint32_t)(buf[idx + 4]);
     uint64_t r = r2;
     r <<= 32;
     r |= r1;
@@ -147,10 +147,10 @@ inline uint64_t read64 (uint8_t* buf, int idx) {
 }
 //-----------------------------------------------------------------------------
 inline uint32_t read32 (uint8_t* buf, int idx) {
-    uint32_t r = (int)(buf[idx + 3]) << 24;
-    r |= (int)(buf[idx + 2]) << 16;
-    r |= (int)(buf[idx + 1]) << 8;
-    r |= (int)(buf[idx]);
+    uint32_t r = (uint32_t)(buf[idx + 3]) << 24;
+    r |= (uint32_t)(buf[idx + 2]) << 16;
+    r |= (uint32_t)(buf[idx + 1]) << 8;
+    r |= (uint32_t)(buf[idx]);
     return r;
 }
 

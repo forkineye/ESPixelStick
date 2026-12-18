@@ -675,7 +675,7 @@ void c_InputFPPRemote::FppStopRemoteFilePlay ()
         pInputFPPRemotePlayItem->Poll ();
 
         FeedWDT();
-        delay(5);
+        SafeDelay(5);
     }
 
     // DEBUG_END;
@@ -710,6 +710,17 @@ void c_InputFPPRemote::GetFppRemotePlayStatus (JsonObject& jsonStatus)
 } // GetFppRemotePlayStatus
 
 //-----------------------------------------------------------------------------
+bool c_InputFPPRemote::HasFileName ()
+{
+    bool Response = false;
+    if (pInputFPPRemotePlayItem)
+    {
+        Response = !pInputFPPRemotePlayItem->GetFileName ().isEmpty ();
+    }
+    return Response;
+} // HasFileName
+
+//-----------------------------------------------------------------------------
 bool c_InputFPPRemote::IsIdle ()
 {
     // DEBUG_START;
@@ -740,6 +751,12 @@ bool c_InputFPPRemote::AllowedToPlayRemoteFile()
     // DEBUG_END;
     return Response;
 } // AllowedToPlayRemoteFile
+
+//-----------------------------------------------------------------------------
+bool c_InputFPPRemote::IsPlayingFile (const String & FileName)
+{
+    return PlayingFile () && !pInputFPPRemotePlayItem->IsIdle () && FileName.equals (pInputFPPRemotePlayItem->GetFileName ());
+} // IsPlayingFile
 
 //-----------------------------------------------------------------------------
 void c_InputFPPRemote::SetBlankTimerIsRunning (bool BlankTimerRunning)

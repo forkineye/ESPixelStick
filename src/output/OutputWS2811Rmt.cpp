@@ -17,7 +17,7 @@
 *
 */
 #include "ESPixelStick.h"
-#if defined(SUPPORT_OutputProtocol_WS2811) && defined(ARDUINO_ARCH_ESP32)
+#if defined(SUPPORT_OutputProtocol_WS2811) && defined(SUPPORT_RMT)
 
 #include "output/OutputWS2811Rmt.hpp"
 
@@ -95,6 +95,8 @@ bool c_OutputWS2811Rmt::SetConfig (ArduinoJson::JsonObject& jsonConfig)
     OutputRmtConfig.arg                     = this;
     OutputRmtConfig.ISR_GetNextIntensityBit = ISR_GetNextBitToSendBase;
     OutputRmtConfig.StartNewDataFrame       = StartNewDataFrameBase;
+    OutputRmtConfig.BufferStart             = ISR_GetBufferAddress();
+    OutputRmtConfig.NumBytesInFrame         = OM_MAX_NUM_CHANNELS;
 
     // DEBUG_V();
     Rmt.Begin(OutputRmtConfig, this);
@@ -122,8 +124,6 @@ void c_OutputWS2811Rmt::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     c_OutputWS2811::GetStatus (jsonStatus);
     Rmt.GetStatus (jsonStatus);
 #ifdef USE_RMT_DEBUG_COUNTERS
-    jsonStatus[F("Can Refresh")] = CanRefresh;
-    jsonStatus[F("Cannot Refresh")] = CannotRefresh;
     jsonStatus[F("FrameDurationInMicroSec")] = FrameDurationInMicroSec;
     jsonStatus[F("FrameStartTimeInMicroSec")] = GetFrameStartTimeInMicroSec();
     uint32_t now = micros();
@@ -131,15 +131,19 @@ void c_OutputWS2811Rmt::GetStatus (ArduinoJson::JsonObject& jsonStatus)
     jsonStatus[F("FrameStartDelta")] = now - GetFrameStartTimeInMicroSec();
 #endif // def USE_RMT_DEBUG_COUNTERS
     #ifdef WS2811_RMT_DEBUG_COUNTERS
-    JsonObject JsonCounters = jsonStatus["JsonCounters"].to<JsonObject>();
-    JsonWrite(JsonCounters, "GetNextBit",  RmtDebugCounters.GetNextBit);
-    JsonWrite(JsonCounters, "FrameStarts", RmtDebugCounters.FrameStarts);
-    JsonWrite(JsonCounters, "FrameEnds",   RmtDebugCounters.FrameEnds);
-    JsonWrite(JsonCounters, "StartBits",   RmtDebugCounters.StartBits);
-    JsonWrite(JsonCounters, "IfgBits",     RmtDebugCounters.IfgBits);
-    JsonWrite(JsonCounters, "DataBits",    RmtDebugCounters.DataBits);
-    JsonWrite(JsonCounters, "StopBits",    RmtDebugCounters.StopBits);
-    JsonWrite(JsonCounters, "Underrun",    RmtDebugCounters.Underrun);
+    JsonObject JsonCounters = jsonStatus["OutputWS2811Rmt"].to<JsonObject>();
+    JsonWrite(JsonCounters, "GetNextBit",    RmtDebugCounters.GetNextBit);
+    JsonWrite(JsonCounters, "FrameStarts",   RmtDebugCounters.FrameStarts);
+    JsonWrite(JsonCounters, "FrameEnds",     RmtDebugCounters.FrameEnds);
+    JsonWrite(JsonCounters, "StartBits",     RmtDebugCounters.StartBits);
+    JsonWrite(JsonCounters, "IfgBits",       RmtDebugCounters.IfgBits);
+    JsonWrite(JsonCounters, "DataBits",      RmtDebugCounters.DataBits);
+    JsonWrite(JsonCounters, "StopBits",      RmtDebugCounters.StopBits);
+    JsonWrite(JsonCounters, "Underrun",      RmtDebugCounters.Underrun);
+    JsonWrite(JsonCounters, "RmtPoll",       RmtDebugCounters.RmtPoll);
+    JsonWrite(JsonCounters, "RmtPollI",      RmtDebugCounters.RmtPollI);
+    JsonWrite(JsonCounters, "CanRefresh",    RmtDebugCounters.CanRefresh);
+    JsonWrite(JsonCounters, "CannotRefresh", RmtDebugCounters.CannotRefresh);
     #endif // def WS2811_RMT_DEBUG_COUNTERS
 
     // // DEBUG_END;
@@ -160,21 +164,24 @@ bool c_OutputWS2811Rmt::RmtPoll ()
 {
     // DEBUG_START;
     bool Response = false;
+    INC_WS2811_RMT_DEBUG_COUNTERS(RmtPoll);
+
     do // Once
     {
         if (gpio_num_t(-1) == OutputPortDefinition.gpios.data)
         {
+            INC_WS2811_RMT_DEBUG_COUNTERS(RmtPollI);
             break;
         }
 
         if(!canRefresh())
         {
-            RMT_DEBUG_COUNTER(CannotRefresh++);
+            INC_WS2811_RMT_DEBUG_COUNTERS(CannotRefresh);
 
             // DEBUG_V ("not ready to send yet");
             break;
         }
-        RMT_DEBUG_COUNTER(CanRefresh++);
+        INC_WS2811_RMT_DEBUG_COUNTERS(CanRefresh);
 
         // DEBUG_V(String("get the next frame started on ") + String(DataPin));
         Response = Rmt.StartNewFrame ();
@@ -193,7 +200,7 @@ void c_OutputWS2811Rmt::StartNewDataFrame()
 {
     // DEBUG_START;
 
-    StartNewFrame();
+    ISR_StartNewFrame();
 
     // DEBUG_V(String("frame started on ") + String(OutputPortDefinition.gpios.data));
     INC_WS2811_RMT_DEBUG_COUNTERS(FrameStarts);
@@ -260,4 +267,4 @@ void c_OutputWS2811Rmt::PauseOutput (bool State)
     // DEBUG_END;
 } // PauseOutput
 
-#endif // defined(SUPPORT_OutputProtocol_WS2811) && defined(ARDUINO_ARCH_ESP32)
+#endif // defined(SUPPORT_OutputProtocol_WS2811) && defined(SUPPORT_RMT)

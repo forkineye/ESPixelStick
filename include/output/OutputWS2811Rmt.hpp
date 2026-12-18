@@ -22,7 +22,7 @@
 *
 */
 #include "ESPixelStick.h"
-#if defined(SUPPORT_OutputProtocol_WS2811) && defined(ARDUINO_ARCH_ESP32)
+#if defined(SUPPORT_OutputProtocol_WS2811) && defined(SUPPORT_RMT)
 
 #include "OutputWS2811.hpp"
 #include "OutputRmt.hpp"
@@ -48,11 +48,7 @@ public:
 
 private:
 
-#ifdef USE_RMT_DEBUG_COUNTERS
-    uint32_t CanRefresh = 0;
-    uint32_t CannotRefresh = 0;
-#endif // def USE_RMT_DEBUG_COUNTERS
-// The adjustments compensate for rounding errors in the calculations
+    // The adjustments compensate for rounding errors in the calculations
 #define WS2811_PIXEL_RMT_TICKS_BIT_0_HIGH    uint16_t ( (WS2811_PIXEL_NS_BIT_0_HIGH / RMT_TickLengthNS) + 0.0)
 #define WS2811_PIXEL_RMT_TICKS_BIT_0_LOW     uint16_t ( (WS2811_PIXEL_NS_BIT_0_LOW  / RMT_TickLengthNS) + 0.0)
 #define WS2811_PIXEL_RMT_TICKS_BIT_1_HIGH    uint16_t ( (WS2811_PIXEL_NS_BIT_1_HIGH / RMT_TickLengthNS) - 1.0)
@@ -81,6 +77,10 @@ private:
         uint32_t DataBytes = 0;
         uint32_t StopBits = 0;
         uint32_t Underrun = 0;
+        uint32_t RmtPoll = 0;
+        uint32_t RmtPollI = 0;
+        uint32_t CanRefresh = 0;
+        uint32_t CannotRefresh = 0;
     } RmtDebugCounters;
     #else
     #define INC_WS2811_RMT_DEBUG_COUNTERS(c)
@@ -90,4 +90,4 @@ private:
 
 }; // c_OutputWS2811Rmt
 
-#endif // defined(SUPPORT_OutputProtocol_WS2811) && defined(ARDUINO_ARCH_ESP32)
+#endif // defined(SUPPORT_OutputProtocol_WS2811) && defined(SUPPORT_RMT)

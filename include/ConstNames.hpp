@@ -3,7 +3,7 @@
 * ConstNames.hpp - List of strings that can be reused
 *
 * Project: ESPixelStick - An ESP8266 / ESP32 and E1.31 based pixel driver
-* Copyright (c) 2021 - 2025 Shelby Merrick
+* Copyright (c) 2021 - 2027 Shelby Merrick
 * http://www.forkineye.com
 *
 *  This program is provided free for you to use in any way that you wish,
@@ -50,7 +50,9 @@ extern const CN_PROGMEM char CN_blanktime [];
 extern const CN_PROGMEM char CN_bridge [];
 extern const CN_PROGMEM char CN_brightness [];
 extern const CN_PROGMEM char CN_brightnessEnd [];
+extern const CN_PROGMEM char CN_bssid [];
 extern const CN_PROGMEM char CN_cfgver [];
+extern const CN_PROGMEM char CN_channel [];
 extern const CN_PROGMEM char CN_channels [];
 extern const CN_PROGMEM char CN_clean [];
 extern const CN_PROGMEM char CN_clock_pin [];
@@ -70,6 +72,7 @@ extern const CN_PROGMEM char CN_device [];
 extern const CN_PROGMEM char CN_dhcp [];
 extern const CN_PROGMEM char CN_Default [];
 extern const CN_PROGMEM char CN_Disabled [];
+extern const CN_PROGMEM char CN_dns [];
 extern const CN_PROGMEM char CN_dnsp [];
 extern const CN_PROGMEM char CN_dnss [];
 extern const CN_PROGMEM char CN_Dotfseq [];
@@ -197,6 +200,10 @@ extern const CN_PROGMEM char CN_r [];
 extern const CN_PROGMEM char CN_rev [];
 extern const CN_PROGMEM char CN_reverse [];
 extern const CN_PROGMEM char CN_RMT [];
+extern const CN_PROGMEM char CN_roam [];
+extern const CN_PROGMEM char CN_roam_delta [];
+extern const CN_PROGMEM char CN_roam_rssi [];
+extern const CN_PROGMEM char CN_roam_time [];
 extern const CN_PROGMEM char CN_rssi [];
 extern const CN_PROGMEM char CN_sca [];
 extern const CN_PROGMEM char CN_sdspeed [];
@@ -261,6 +268,7 @@ extern const CN_PROGMEM char CN_weus [];
 extern const CN_PROGMEM char CN_wifi [];
 extern const CN_PROGMEM char CN_WiFiDrv [];
 extern const CN_PROGMEM char CN_WS2801 [];
+extern const CN_PROGMEM char CN_WS2805 [];
 extern const CN_PROGMEM char CN_WS2811 [];
 extern const CN_PROGMEM char CN_XP [];
 extern const CN_PROGMEM char CN_zig_size [];

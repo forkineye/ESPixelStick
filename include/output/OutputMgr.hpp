@@ -28,6 +28,10 @@
 #include "FileMgr.hpp"
 #include <TimeLib.h>
 
+#ifdef SUPPORT_I2S
+    #include "output/OutputI2S.hpp"
+#endif // def SUPPORT_I2S
+
 class c_OutputCommon; ///< forward declaration to the pure virtual output class that will be defined later.
 
 #ifdef UART_LAST
@@ -44,6 +48,9 @@ private:
     #else // ARDUINO_ARCH_ESP32
     #define OM_MAX_NUM_CHANNELS  (3000 * 3)
     #endif // !def ARDUINO_ARCH_ESP32
+#ifdef SUPPORT_I2S
+    c_OutputI2S OutputI2S;
+#endif // def SUPPORT_I2S
 
 public:
     c_OutputMgr ();
@@ -58,8 +65,7 @@ public:
     void      SetConfig         (const char * NewConfig);  ///< Save the current configuration data to nvram
     void      SetConfig         (ArduinoJson::JsonDocument & NewConfig);  ///< Save the current configuration data to nvram
     void      GetStatus         (JsonObject & jsonStatus);
-//    void      GetPortCounts     (uint16_t& PixelCount, uint16_t& SerialCount) {PixelCount = uint16_t(OutputPortId_End); SerialCount = uint16_t(NUM_UARTS); }
-    uint8_t*  GetBufferAddress  () { return pOutputBuffer; } ///< Get the address of the buffer into which the E1.31 handler will stuff data
+    inline uint8_t * ISR_GetBufferAddress  () { return pOutputBuffer; } ///< Get the address of the buffer into which the E1.31 handler will stuff data
     uint32_t  GetBufferUsedSize () { return UsedBufferSize; } ///< Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data
     uint32_t  GetBufferSize     () { return uint32_t(OM_MAX_NUM_CHANNELS); } ///< Get the size (in intensities) of the buffer into which the E1.31 handler will stuff data
     void      DeleteConfig      () { FileMgr.DeleteFlashFile (ConfigFileName); }
@@ -68,12 +74,18 @@ public:
     void      WriteChannelData  (uint32_t StartChannelId, uint32_t ChannelCount, uint8_t * pData);
     void      ReadChannelData   (uint32_t StartChannelId, uint32_t ChannelCount, uint8_t *pTargetData);
     void      ClearBuffer       ();
-    void      TaskPoll          ();
+    uint32_t  GetBufferTailSize () { return (UsedBufferSize < GetBufferSize ()) ? GetBufferSize () - UsedBufferSize : 0; } ///< bytes at the end of the buffer that no configured output uses
+    uint8_t * ReserveBufferTail (uint32_t Size); ///< lend the last Size bytes of the buffer to a file upload while the outputs keep running; nullptr when they are in use
+    void      ReleaseBufferTail ();              ///< the upload is done with the end of the buffer
+    bool      IsBufferTailReserved () { return 0 != ReservedTailSize; } ///< an upload holds the end of the buffer right now
     void      RelayUpdate       (uint8_t RelayId, String & NewValue, String & Response);
     void      ClearStatistics   (void);
     uint8_t   GetNumPorts       () {return NumOutputPorts;}
+	#ifdef SUPPORT_I2S
+	c_OutputI2S * GetI2sDriver  () {return &OutputI2S;}
+	#endif // def SUPPORT_I2S
 
-    // do NOT insert into the middle of this list. Always add new types to the end of the list
+// do NOT insert into the middle of this list. Always add new types to the end of the list
     enum e_OutputProtocolType
     {
         OutputProtocol_Disabled = 0,
@@ -142,6 +154,9 @@ public:
         OutputProtocol_FireGod = 16,
         #endif // def SUPPORT_OutputProtocol_FireGod
 
+        #ifdef SUPPORT_OutputProtocol_WS2805
+        OutputProtocol_WS2805 = 17,
+        #endif // def SUPPORT_OutputProtocol_WS2805
         // Add new types here
 
         // Must be last
@@ -149,31 +164,10 @@ public:
     };
     uint32_t NumberOfOutputProtocols = uint32_t(0);
 
-    // must be 16 byte aligned. Determined by upshifting the max size of all drivers
-    // #define OutputDriverMemorySize 1200
-    #define OutputDriverMemorySize 1400
-    uint32_t GetDriverSize() {return OutputDriverMemorySize;}
 private:
-    struct alignas(16) DriverInfo_t
-    {
-        byte                OutputDriver[OutputDriverMemorySize];
-        uint32_t            OutputBufferStartingOffset  = 0;
-        uint32_t            OutputBufferDataSize        = 0;
-        uint32_t            OutputBufferEndOffset       = 0;
-
-        uint32_t            OutputChannelStartingOffset = 0;
-        uint32_t            OutputChannelSize           = 0;
-        uint32_t            OutputChannelEndOffset      = 0;
-
-        OM_OutputPortDefinition_t PortDefinition;
-        uint8_t             DriverId                    = -1;
-        bool                OutputDriverInUse           = false;
-    };
 
     // pointer(s) to the current active output drivers
-    DriverInfo_t   *pOutputChannelDrivers = nullptr;
-    uint8_t         NumOutputPorts = 0;
-    uint32_t        SizeOfTable = 0;
+    uint8_t         NumOutputPorts;
 
     // configuration parameter names for the channel manager within the config file
     #define NO_CONFIG_NEEDED time_t(-1)
@@ -186,16 +180,17 @@ private:
     bool ProcessJsonConfig (JsonDocument & jsonConfig);
     void CreateJsonConfig  (JsonObject & jsonConfig);
     void UpdateDisplayBufferReferences (void);
-    void InstantiateNewOutputChannel(DriverInfo_t &ChannelIndex, e_OutputProtocolType NewChannelType, bool StartDriver = true);
+    void InstantiateNewOutputChannel(uint32_t PortIndex, e_OutputProtocolType NewChannelType, bool StartDriver = true);
     void CreateNewConfig();
     void SetSerialUart();
     bool FindJsonChannelConfig (JsonDocument& jsonConfig, OM_PortId_t PortId, JsonObject& ChanConfig);
-    bool SetPortDefnitionDefaults(DriverInfo_t & CurrentOutput, e_OutputProtocolType TargetProtocolType);
+    bool SetPortDefnitionDefaults(uint32_t PortIndex, e_OutputProtocolType TargetProtocolType);
 
     String ConfigFileName;
 
     uint8_t    *pOutputBuffer = nullptr;
     uint32_t   UsedBufferSize = 0;
+    uint32_t   ReservedTailSize = 0; ///< bytes at the end of the buffer lent to a file upload; ClearBuffer() leaves them alone
 
     #ifndef DEFAULT_CONSOLE_TX_GPIO
     #define DEFAULT_CONSOLE_TX_GPIO gpio_num_t::GPIO_NUM_1
