@@ -983,7 +983,7 @@ void c_WebMgr::FirmwareUpload (AsyncWebServerRequest* request,
                                bool final)
 {
     // a piece of a firmware update: FileMgr holds its reboot to convert files off while they keep coming
-    FirmwareUploadActivityMs = millis () | 1;
+    FirmwareUploadTimer.StartTimer (60000, false);
     // a reboot that somebody asked for just before the update began must not cut it off
     DelayReboot (100000);
     // DEBUG_START;

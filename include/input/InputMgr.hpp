@@ -63,9 +63,9 @@ public:
     void DeleteConfig         () { FileMgr.DeleteFlashFile (ConfigFileName); }
     bool GetNetworkState      () { return IsConnected; }
     void GetDriverName        (String & Name) { Name = "InputMgr"; }
-    void RestartBlankTimer    (e_InputChannelIds Selector) { LastInputDataMs = millis () | 1; BlankEndTime[int(Selector)].StartTimer(config.BlankDelay * 1000, false); }
-    /// True when an input has produced data within the last WithinMs. Unlike the blank timers this also works with a blank delay of 0.
-    bool InputDataIsArriving  (uint32_t WithinMs) { uint32_t Last = LastInputDataMs; return (0 != Last) && (((millis () | 1) - Last) < WithinMs); }
+    void RestartBlankTimer    (e_InputChannelIds Selector) { InputDataTimer.StartTimer(InputDataRecentMs, false); BlankEndTime[int(Selector)].StartTimer(config.BlankDelay * 1000, false); }
+    /// True when an input has produced data within the last five seconds. Unlike the blank timers this also works with a blank delay of 0.
+    bool InputDataIsArriving  () { return !InputDataTimer.IsExpired(); }
     bool BlankTimerHasExpired (e_InputChannelIds Selector) { return (BlankEndTime[int(Selector)].IsExpired()); }
     void ProcessButtonActions (c_ExternalInput::InputValue_t value);
     bool RemotePlayEnabled    (void);
@@ -127,7 +127,8 @@ private:
     bool   RebootNeeded = false;
 
     FastTimer BlankEndTime[InputChannelId_End];
-    uint32_t  LastInputDataMs = 0; ///< millis() | 1 of the last data an input produced, 0 when there was none yet
+    FastTimer InputDataTimer;      ///< runs for a while after each piece of data an input produced
+    static const uint32_t InputDataRecentMs = 5000; ///< input data newer than this means a show is running
 
 #   define    FPP_TICKER_PERIOD_MS 25
     Ticker    MsTicker;
