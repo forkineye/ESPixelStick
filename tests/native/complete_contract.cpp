@@ -100,14 +100,18 @@ void testEverySourceMethodAndSubcallContract()
     std::string source_99 = readCompleteContractSource("src/output/OutputUCS8903Uart.cpp");
     std::string source_100 = readCompleteContractSource("src/output/OutputWS2801.cpp");
     std::string source_101 = readCompleteContractSource("src/output/OutputWS2801Spi.cpp");
-    std::string source_102 = readCompleteContractSource("src/output/OutputWS2811.cpp");
-    std::string source_103 = readCompleteContractSource("src/output/OutputWS2811I2S.cpp");
-    std::string source_104 = readCompleteContractSource("src/output/OutputWS2811Rmt.cpp");
-    std::string source_105 = readCompleteContractSource("src/output/OutputWS2811Uart.cpp");
-    std::string source_106 = readCompleteContractSource("src/service/FPPDiscovery.cpp");
-    std::string source_107 = readCompleteContractSource("src/service/SensorDS18B20.cpp");
-    std::string source_108 = readCompleteContractSource("src/UnzipFiles.cpp");
-    std::string source_109 = readCompleteContractSource("src/WebMgr.cpp");
+    std::string source_102 = readCompleteContractSource("src/output/OutputWS2805.cpp");
+    std::string source_103 = readCompleteContractSource("src/output/OutputWS2805I2S.cpp");
+    std::string source_104 = readCompleteContractSource("src/output/OutputWS2805Rmt.cpp");
+    std::string source_105 = readCompleteContractSource("src/output/OutputWS2805Uart.cpp");
+    std::string source_106 = readCompleteContractSource("src/output/OutputWS2811.cpp");
+    std::string source_107 = readCompleteContractSource("src/output/OutputWS2811I2S.cpp");
+    std::string source_108 = readCompleteContractSource("src/output/OutputWS2811Rmt.cpp");
+    std::string source_109 = readCompleteContractSource("src/output/OutputWS2811Uart.cpp");
+    std::string source_110 = readCompleteContractSource("src/service/FPPDiscovery.cpp");
+    std::string source_111 = readCompleteContractSource("src/service/SensorDS18B20.cpp");
+    std::string source_112 = readCompleteContractSource("src/UnzipFiles.cpp");
+    std::string source_113 = readCompleteContractSource("src/WebMgr.cpp");
 
     const std::vector<std::string> methods = {
         "AsyncWebServer::setMinFreeHeapForRequests",
@@ -999,6 +1003,46 @@ void testEverySourceMethodAndSubcallContract()
         "c_OutputWS2801Spi::SetConfig",
         "c_OutputWS2801Spi::c_OutputWS2801Spi",
         "c_OutputWS2801Spi::~c_OutputWS2801Spi",
+        "c_OutputWS2805::Begin",
+        "c_OutputWS2805::GetConfig",
+        "c_OutputWS2805::GetStatus",
+        "c_OutputWS2805::ISR_StartNewFrame",
+        "c_OutputWS2805::PauseOutput",
+        "c_OutputWS2805::SetConfig",
+        "c_OutputWS2805::SetOutputBufferSize",
+        "c_OutputWS2805::c_OutputWS2805",
+        "c_OutputWS2805::~c_OutputWS2805",
+        "c_OutputWS2805I2S::Begin",
+        "c_OutputWS2805I2S::CalculateFrameBitSlices",
+        "c_OutputWS2805I2S::GetStatus",
+        "c_OutputWS2805I2S::ISR_GetNextDataSlicesToSend",
+        "c_OutputWS2805I2S::ISR_SetUpNextDataToSend",
+        "c_OutputWS2805I2S::ISR_StartNewDataFrame",
+        "c_OutputWS2805I2S::PauseOutput",
+        "c_OutputWS2805I2S::SetConfig",
+        "c_OutputWS2805I2S::SetDefaultDataValue",
+        "c_OutputWS2805I2S::SetOutputBufferSize",
+        "c_OutputWS2805I2S::c_OutputWS2805I2S",
+        "c_OutputWS2805I2S::~c_OutputWS2805I2S",
+        "c_OutputWS2805Rmt::Begin",
+        "c_OutputWS2805Rmt::GetStatus",
+        "c_OutputWS2805Rmt::ISR_GetNextBitToSend",
+        "c_OutputWS2805Rmt::PauseOutput",
+        "c_OutputWS2805Rmt::Poll",
+        "c_OutputWS2805Rmt::RmtPoll",
+        "c_OutputWS2805Rmt::SetConfig",
+        "c_OutputWS2805Rmt::SetOutputBufferSize",
+        "c_OutputWS2805Rmt::StartNewDataFrame",
+        "c_OutputWS2805Rmt::c_OutputWS2805Rmt",
+        "c_OutputWS2805Rmt::~c_OutputWS2805Rmt",
+        "c_OutputWS2805Uart::Begin",
+        "c_OutputWS2805Uart::GetConfig",
+        "c_OutputWS2805Uart::GetStatus",
+        "c_OutputWS2805Uart::PauseOutput",
+        "c_OutputWS2805Uart::Poll",
+        "c_OutputWS2805Uart::SetConfig",
+        "c_OutputWS2805Uart::c_OutputWS2805Uart",
+        "c_OutputWS2805Uart::~c_OutputWS2805Uart",
         "c_OutputWS2811::Begin",
         "c_OutputWS2811::GetConfig",
         "c_OutputWS2811::GetStatus",
@@ -1218,6 +1262,7 @@ void testEverySourceMethodAndSubcallContract()
 
     const std::vector<std::string> subcalls = {
         "AP",
+        "ARDUINO_ARCH_ESP8266",
         "AbortSdFileUpload",
         "AddFailure",
         "AddFseqListEntry",
@@ -1306,6 +1351,7 @@ void testEverySourceMethodAndSubcallContract()
         "ESPAsyncE131",
         "ESP_ERROR_CHECK",
         "ESP_ERROR_CHECK_WITHOUT_ABORT",
+        "ESP_IDF_VERSION_VAL",
         "ETS_UART_INTR_ATTACH",
         "ETS_UART_INTR_DETACH",
         "ETS_UART_INTR_DISABLE",
@@ -1448,6 +1494,8 @@ void testEverySourceMethodAndSubcallContract()
         "INC_UCS1903_RMT_DEBUG_COUNTERS",
         "INC_UCS8903_I2S_DEBUG_COUNTER",
         "INC_UCS8903_RMT_DEBUG_COUNTERS",
+        "INC_WS2805_I2S_DEBUG_COUNTER",
+        "INC_WS2805_RMT_DEBUG_COUNTERS",
         "INC_WS2811_I2S_DEBUG_COUNTER",
         "INC_WS2811_RMT_DEBUG_COUNTERS",
         "IPAddress",
@@ -1519,6 +1567,7 @@ void testEverySourceMethodAndSubcallContract()
         "LoadFlashFile",
         "LockSd",
         "Match",
+        "MinStepValue",
         "MoreDataToSend",
         "NEED",
         "NetworkStateChanged",
@@ -1643,6 +1692,7 @@ void testEverySourceMethodAndSubcallContract()
         "SdCardIsInstalled",
         "SdFileUploadStopsOutputs",
         "SdSpiConfig",
+        "SdioConfig",
         "SeekMode",
         "SeekSdFile",
         "SeekZipFile",
@@ -1737,12 +1787,16 @@ void testEverySourceMethodAndSubcallContract()
         "UART_ENTER_CRITICAL",
         "UART_EXIT_CRITICAL",
         "UART_FIFO_AHB_REG",
+        "UART_HW_FIFO_LEN",
         "UART_IDLE_CONF_REG",
         "UART_INT_CLR",
         "UART_INT_ENA",
         "UART_INT_ST",
+        "UART_INV_MASK",
         "UART_STATUS_REG",
         "UART_TXD_IDX",
+        "UPLOAD_KEEP_PLAYING_MIN_BYTES",
+        "UPLOAD_KEEP_PLAYING_MIN_HEAP",
         "UnLockSd",
         "UnzipFiles",
         "UpdateDisplayBufferReferences",
@@ -1757,7 +1811,10 @@ void testEverySourceMethodAndSubcallContract()
         "UsableFreeHeap",
         "Validate",
         "ValidateGpio",
+        "WEB_REQUEST_MIN_FREE_HEAP",
         "WRITE_PERI_REG",
+        "WS2805_PIXEL_UART_BAUDRATE",
+        "WS2811_PIXEL_UART_BAUDRATE",
         "WaitingFileSignature",
         "WillTryAgain",
         "WriteChannelData",
@@ -1774,6 +1831,7 @@ void testEverySourceMethodAndSubcallContract()
         "__builtin_mul_overflow",
         "__builtin_sub_overflow",
         "__declspec",
+        "__has_include",
         "_getCycleCount",
         "_logcon",
         "_u0_putc",
@@ -1823,6 +1881,7 @@ void testEverySourceMethodAndSubcallContract()
         "c_OutputUCS1903",
         "c_OutputUCS8903",
         "c_OutputWS2801",
+        "c_OutputWS2805",
         "c_OutputWS2811",
         "c_str",
         "canRefresh",
@@ -2068,6 +2127,9 @@ void testEverySourceMethodAndSubcallContract()
         "pdMS_TO_TICKS",
         "pending",
         "persistent",
+        "pgm_read_byte",
+        "pgm_read_dword",
+        "pgm_read_word",
         "piece",
         "pinMatrixOutAttach",
         "pinMatrixOutDetach",
@@ -2152,7 +2214,6 @@ void testEverySourceMethodAndSubcallContract()
         "sendPingPacket",
         "sendTo",
         "send_dma",
-        "sequences",
         "serializeCore",
         "serializeJson",
         "serializeJsonPretty",
@@ -2239,7 +2300,6 @@ void testEverySourceMethodAndSubcallContract()
         "system_phy_set_powerup_option",
         "system_restart",
         "system_set_os_print",
-        "taken",
         "them",
         "time",
         "time_t",
@@ -2391,6 +2451,10 @@ void testEverySourceMethodAndSubcallContract()
             "src/output/OutputUCS8903Uart.cpp",
             "src/output/OutputWS2801.cpp",
             "src/output/OutputWS2801Spi.cpp",
+            "src/output/OutputWS2805.cpp",
+            "src/output/OutputWS2805I2S.cpp",
+            "src/output/OutputWS2805Rmt.cpp",
+            "src/output/OutputWS2805Uart.cpp",
             "src/output/OutputWS2811.cpp",
             "src/output/OutputWS2811I2S.cpp",
             "src/output/OutputWS2811Rmt.cpp",
@@ -2487,6 +2551,10 @@ void testEverySourceMethodAndSubcallContract()
             "src/output/OutputUCS8903Uart.cpp",
             "src/output/OutputWS2801.cpp",
             "src/output/OutputWS2801Spi.cpp",
+            "src/output/OutputWS2805.cpp",
+            "src/output/OutputWS2805I2S.cpp",
+            "src/output/OutputWS2805Rmt.cpp",
+            "src/output/OutputWS2805Uart.cpp",
             "src/output/OutputWS2811.cpp",
             "src/output/OutputWS2811I2S.cpp",
             "src/output/OutputWS2811Rmt.cpp",
