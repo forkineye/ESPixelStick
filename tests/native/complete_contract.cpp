@@ -1340,6 +1340,7 @@ void testEverySourceMethodAndSubcallContract()
         "FirmwareUpdateIsArriving",
         "FirmwareUpload",
         "FlashFileExists",
+        "FlashFileIsThere",
         "FlushSdFileBuf",
         "ForceFrameReset",
         "ForgetInputFPPRemotePlayFile",

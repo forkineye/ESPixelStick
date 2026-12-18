@@ -54,6 +54,9 @@
 #ifdef SUPPORT_FSEQ_CONVERT
 
 #include <LittleFS.h>
+#ifdef ARDUINO_ARCH_ESP32
+#   include <sys/stat.h>
+#endif // def ARDUINO_ARCH_ESP32
 
 #ifdef ARDUINO_ARCH_ESP8266
 extern SdFs sd;
@@ -160,12 +163,31 @@ static uint32_t GetFileStamp (FsFile & File)
 } // GetFileStamp
 
 //-----------------------------------------------------------------------------
+// Is a file on the flash file system? LittleFS.exists finds out by opening the file, and the ESP32 core logs every
+// open of a missing file as an error. The record and the marker are missing most of the time, so that would be two
+// error lines at every start with nothing wrong.
+static bool FlashFileIsThere (const char * FileName)
+{
+    bool Response = false;
+
+#ifdef ARDUINO_ARCH_ESP32
+    struct stat Info;
+    String      Path = String (F ("/littlefs")) + FileName;
+    Response = (0 == stat (Path.c_str (), &Info));
+#else
+    Response = LittleFS.exists (FileName);
+#endif // def ARDUINO_ARCH_ESP32
+
+    return Response;
+} // FlashFileIsThere
+
+//-----------------------------------------------------------------------------
 static bool RecordHasLines ()
 {
     if (RecordState < 0)
     {
         RecordState = 0;
-        if (LittleFS.exists (FailureRecord))
+        if (FlashFileIsThere (FailureRecord))
         {
             fs::File Record = LittleFS.open (FailureRecord, "r");
             if (Record)
@@ -185,7 +207,7 @@ static bool FindRecordLine (const char * RecordName, const String & FileName, ui
 {
     bool Response = false;
 
-    if (LittleFS.exists (RecordName))
+    if (FlashFileIsThere (RecordName))
     {
         fs::File Record = LittleFS.open (RecordName, "r");
         if (Record)
@@ -264,7 +286,7 @@ static void AddFailure (const String & FileName, uint32_t Size, uint32_t Stamp, 
 
     if (WriteLine)
     {
-        bool     IsNew  = !LittleFS.exists (FailureRecord);
+        bool     IsNew  = !FlashFileIsThere (FailureRecord);
         fs::File Record = LittleFS.open (FailureRecord, "a");
         if (Record)
         {
@@ -392,7 +414,7 @@ void c_FseqConverter::PrepareRecord ()
 {
     // DEBUG_START;
 
-    if (LittleFS.exists (FailureRecord))
+    if (FlashFileIsThere (FailureRecord))
     {
         bool     SameBuild  = false;
         uint32_t RecordSize = 0;
@@ -411,7 +433,10 @@ void c_FseqConverter::PrepareRecord ()
             // (an empty record is from no firmware at all)
             logcon (F ("New firmware: sequences that could not be converted before are tried again."));
             LittleFS.remove (FailureRecord);
-            LittleFS.remove (ProgressMarker);
+            if (FlashFileIsThere (ProgressMarker))
+            {
+                LittleFS.remove (ProgressMarker);
+            }
         }
         else if (RecordSize > RecordTidyBytes)
         {
@@ -435,7 +460,7 @@ void c_FseqConverter::NoteInterruptedConversion ()
 {
     // DEBUG_START;
 
-    if (LittleFS.exists (ProgressMarker))
+    if (FlashFileIsThere (ProgressMarker))
     {
         RecordLine_t Marker;
         bool         HaveMarker = false;
