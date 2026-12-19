@@ -119,6 +119,7 @@ public:
     bool     ReadSdFile       (const String & FileName,   JsonDocument & FileData);
     uint64_t WriteSdFileBuf   (const FileId & FileHandle, byte * FileData, uint64_t NumBytesToWrite);
     uint64_t WriteSdFile      (const FileId & FileHandle, byte * FileData, uint64_t NumBytesToWrite);
+    uint64_t WriteSdFileStream(const FileId & FileHandle, byte * FileData, uint64_t NumBytesToWrite);
     uint64_t WriteSdFile      (const FileId & FileHandle, byte * FileData, uint64_t NumBytesToWrite, uint64_t StartingPosition);
     void     CloseSdFile      (FileId & FileHandle);
     void     GetListOfSdFiles (std::vector<String> & Response);
