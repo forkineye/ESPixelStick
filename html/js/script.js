@@ -265,9 +265,7 @@ $(function ()
         $('#btn_network').prop("disabled", ValidateConfigFields($("#network #wifi input")));
     }));
 
-    $('#config').on("input", (function () {
-        $('#DeviceConfigSave').prop("disabled", ValidateConfigFields($('#config input')));
-    }));
+    $('#config').on("input", UpdateDeviceConfigSaveState);
 
     $('#btn_clearstatistics').on("click", (function () {
         SendCommand('clearstatistics');
@@ -1518,6 +1516,7 @@ function ProcessConfigElements(StartingElementId, channelConfig)
             ListOfLoadedOutputElements.push(LoadLocation);
             ProcessConfigElements(LoadLocation, channelConfig);
             UpdateAdvancedOptionsMode();
+            UpdateDeviceConfigSaveState();
         });
         return $(this).attr('id');
     }).get();
@@ -1797,6 +1796,9 @@ function loadContentSync(url, targetElement, OptionListName, DisplayedChannelId)
                 // Trigger refresh update for outputs
                 $('#fg_output_mode input').trigger('change');
             }
+
+            // The previous section's fields are gone; re-validate what is now on the page
+            UpdateDeviceConfigSaveState();
         },
         error: function()
         {
@@ -2192,6 +2194,10 @@ function ExtractConfigFromHtmlPages(elementids, modeControlName, ChannelConfig)
         }
     }); // end for each channel
 } // ExtractConfigFromHtmlPages
+
+function UpdateDeviceConfigSaveState() {
+    $('#DeviceConfigSave').prop("disabled", ValidateConfigFields($('#config input')));
+} // UpdateDeviceConfigSaveState
 
 function ValidateConfigFields(ElementList) {
     // return true if errors were found
