@@ -51,8 +51,13 @@ UnzipFiles::UnzipFiles ()
 {
     // DEBUG_START;
 
-    // use 75% and align to an even number of KB
-    BufferSize = uint32_t(float(ESP.getMaxAllocHeap ()) * 0.05) & 0xfffffc00;
+    // Up to 16 KB (a quarter of the largest free block at most), aligned to 512 byte SD sectors.
+    // The old 5% of the largest block gave a few KB per write.
+    BufferSize = min(uint32_t(16 * 1024), uint32_t(ESP.getMaxAllocHeap ()) / 4) & 0xfffffe00;
+    if (BufferSize < 1024)
+    {
+        BufferSize = 1024;
+    }
     // DEBUG_V(String("BufferSize: ") + String(BufferSize));
 
     pOutputBuffer = (uint8_t*)malloc(BufferSize);
@@ -227,25 +232,43 @@ void UnzipFiles::ProcessCurrentFileInZip(unz_file_info & fi, String & FileName)
             break;
         }
 
+        uint32_t StartTimeMs = millis();
+        uint32_t NextProgressReport = 0;
         do
         {
+            FeedWDT();
             BytesRead = zip.readCurrentFile(pOutputBuffer, BufferSize);
             // DEBUG_V(String("BytesRead: ") + String(BytesRead));
-            if(BytesRead != FileMgr.WriteSdFile(FileHandle, pOutputBuffer, BytesRead))
+            if(BytesRead < 0)
+            {
+                logcon(String(F("Failed to read data from the archive for '")) + FileName + F("'. Error: ") + String(BytesRead));
+                break;
+            }
+            if(0 == BytesRead)
+            {
+                break;
+            }
+            if(uint64_t(BytesRead) != FileMgr.WriteSdFileStream(FileHandle, pOutputBuffer, uint64_t(BytesRead)))
             {
                 logcon(String(F("Failed to write data to '")) + FileName + "'");
                 break;
             }
             TotalBytesWritten += BytesRead;
-            LOG_PORT.println(String("\033[Fprogress: ") + String(TotalBytesWritten));
-            LOG_PORT.flush();
+            // Report every 256 KB instead of after every block.
+            if(TotalBytesWritten >= NextProgressReport)
+            {
+                LOG_PORT.println(String("\033[Fprogress: ") + String(TotalBytesWritten) + "/" + String(fi.uncompressed_size, DEC));
+                LOG_PORT.flush();
+                NextProgressReport = TotalBytesWritten + (256 * 1024);
+            }
 
-        } while (BytesRead > 0);
+        } while (true);
 
         // DEBUG_FILE_HANDLE (FileHandle);
         FileMgr.CloseSdFile(FileHandle);
         zip.closeCurrentFile();
-        logcon(FileName + F(" - Done."));
+        uint32_t ElapsedMs = millis() - StartTimeMs;
+        logcon(FileName + F(" - Done. ") + String(TotalBytesWritten) + F(" bytes in ") + String(ElapsedMs / 1000.0, 1) + F(" s, buffer ") + String(BufferSize) + F(" bytes."));
     } while(false);
 
     // DEBUG_V(String("Close Filename: ") + FileName);
